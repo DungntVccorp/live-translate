@@ -117,4 +117,14 @@ public class TextNormalizerTests
         Assert.True(result!.WasTruncated);
         Assert.Equal("Dong mot", result.Text);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Normalize_MaxCharsKhongDuong_TraVeNull(int maxChars)
+    {
+        var result = TextNormalizer.Normalize("Hello", maxChars);
+
+        Assert.Null(result);
+    }
 }

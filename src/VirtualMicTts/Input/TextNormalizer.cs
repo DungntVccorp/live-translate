@@ -37,6 +37,13 @@ public static class TextNormalizer
             text = text.Replace("\n\n\n", "\n\n");
 
         if (text.Length == 0) return null;
+
+        // maxChars <= 0 nghĩa là không còn ngân sách ký tự nào để nói. Phải trả về null
+        // (chứ không phải NormalizedText rỗng) vì null là tín hiệu duy nhất báo cho người
+        // gọi "bỏ qua, không gửi phím tắt" — nếu trả về text rỗng, người gọi vẫn tưởng có
+        // nội dung và sẽ bật mic ảo lên để phát... im lặng.
+        if (maxChars <= 0) return null;
+
         if (text.Length <= maxChars) return new NormalizedText(text, false);
 
         return new NormalizedText(Truncate(text, maxChars), true);
