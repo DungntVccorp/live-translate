@@ -368,14 +368,15 @@ Phát triển theo TDD. `ISendInputGateway` và `IAudioDeviceCatalog` được t
 
 **`SpeechQueue` (quan trọng nhất):**
 
-1. Trình tự đúng: synthesize, press, play, press.
-2. Engine ném exception giữa chừng, **vẫn gọi press lần thứ 2**. Đây là test đáng giá nhất trong toàn bộ dự án; nó bảo vệ BB-1.
-3. `AudioRouter` ném exception, vẫn gọi press lần thứ 2.
-4. Hủy giữa chừng, gọi `Stop()` và press lần thứ 2.
+1. Trình tự đúng: synthesize, press, chờ preDelay, play, chờ postDelay, press.
+2. Engine ném exception, **không gọi press lần nào** — vì press chưa từng xảy ra ở thời điểm đó (BB-3).
+3. `AudioRouter` ném exception, **vẫn gọi press đúng 2 lần**. Đây là test đáng giá nhất trong toàn bộ dự án; nó bảo vệ BB-1.
+4. Hủy giữa chừng, gọi `Stop()` trước rồi press lần thứ 2.
 5. Clipboard rỗng, không gọi press lần nào (BB-3).
 6. Không tìm thấy thiết bị đích, không phát, không press (BB-2, BB-3).
 7. Kích hoạt lần 2 khi đang `Speaking`, hủy phiên hiện tại, không tạo phiên mới.
 8. Tôn trọng `preDelayMs` và `postDelayMs` đúng thứ tự (dùng đồng hồ ảo).
+9. `remoteHotkey.enabled` là `false`, vẫn phát âm thanh nhưng không press lần nào.
 
 **`HotkeySender`:**
 
