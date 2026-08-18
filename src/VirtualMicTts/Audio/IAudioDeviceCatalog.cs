@@ -2,7 +2,7 @@ using NAudio.Wave;
 
 namespace VirtualMicTts.Audio;
 
-public interface IAudioOutputDevice
+public interface IAudioOutputDevice : IDisposable
 {
     string FriendlyName { get; }
 

@@ -16,6 +16,12 @@ public sealed class WasapiDeviceCatalog : IAudioDeviceCatalog, IDisposable
             .ToList();
 
         var index = DeviceMatcher.FindIndex(devices.Select(d => d.FriendlyName).ToList(), match);
+
+        for (var i = 0; i < devices.Count; i++)
+        {
+            if (i != index) devices[i].Dispose();
+        }
+
         return index < 0 ? null : new WasapiOutputDevice(devices[index]);
     }
 
@@ -38,6 +44,7 @@ public sealed class WasapiDeviceCatalog : IAudioDeviceCatalog, IDisposable
     private sealed class WasapiOutputDevice : IAudioOutputDevice
     {
         private readonly MMDevice _device;
+        private bool _disposed;
 
         public WasapiOutputDevice(MMDevice device) => _device = device;
 
@@ -47,5 +54,12 @@ public sealed class WasapiDeviceCatalog : IAudioDeviceCatalog, IDisposable
 
         public IWavePlayer CreatePlayer() =>
             new WasapiOut(_device, AudioClientShareMode.Shared, useEventSync: false, LatencyMs);
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _device.Dispose();
+        }
     }
 }
