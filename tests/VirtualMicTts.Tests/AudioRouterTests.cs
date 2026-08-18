@@ -114,4 +114,33 @@ public class AudioRouterTests
 
         router.Stop();
     }
+
+    [Fact]
+    public async Task PlayAsync_HuyGiuaChung_DungPlayerThatVaNemOperationCanceled()
+    {
+        var adapter = new PassThroughWaveFormatAdapter();
+        // autoCompleteOnPlay: false -> Play() không tự bắn PlaybackStopped, mô phỏng thiết bị
+        // đang phát dở, để bài test có cơ hội huỷ token TRONG LÚC đang phát (không phải trước đó).
+        var primary = new FakeAudioOutputDevice("CABLE Input", autoCompleteOnPlay: false);
+        var router = new AudioRouter(adapter);
+        using var cts = new CancellationTokenSource();
+
+        var playTask = router.PlayAsync(Pcm(3200), SapiFormat, primary, null, 0.6f, cts.Token);
+
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (primary.Players.Count == 0 || !primary.Players[0].PlayCalled)
+        {
+            if (DateTime.UtcNow > deadline)
+                Assert.Fail("Hết thời gian chờ player báo PlayCalled.");
+            await Task.Delay(10);
+        }
+
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => playTask);
+
+        Assert.True(primary.Players[0].StopCalled);
+        Assert.True(primary.Players[0].DisposeCalled);
+        Assert.False(primary.DisposeCalled);
+    }
 }

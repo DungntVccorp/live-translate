@@ -3,12 +3,22 @@ using VirtualMicTts.Audio;
 
 namespace VirtualMicTts.Tests.Fakes;
 
-/// <summary>Player giả: Play() báo phát xong ngay, hoặc ném lỗi nếu được yêu cầu.</summary>
+/// <summary>
+/// Player giả. Mặc định Play() báo phát xong ngay (autoCompleteOnPlay = true), phù hợp cho
+/// đa số test. Khi autoCompleteOnPlay = false, Play() chỉ ghi nhận đã gọi và giữ trạng thái
+/// "đang phát" — chỉ Stop() mới bắn PlaybackStopped. Chế độ này mô phỏng một thiết bị thật
+/// đang phát dở, cần thiết để test đường huỷ (cancellation) giữa chừng một cách trung thực.
+/// </summary>
 public sealed class FakeWavePlayer : IWavePlayer
 {
     private readonly Exception? _throwOnInit;
+    private readonly bool _autoCompleteOnPlay;
 
-    public FakeWavePlayer(Exception? throwOnInit = null) => _throwOnInit = throwOnInit;
+    public FakeWavePlayer(Exception? throwOnInit = null, bool autoCompleteOnPlay = true)
+    {
+        _throwOnInit = throwOnInit;
+        _autoCompleteOnPlay = autoCompleteOnPlay;
+    }
 
     public bool InitCalled { get; private set; }
     public bool PlayCalled { get; private set; }
@@ -36,6 +46,9 @@ public sealed class FakeWavePlayer : IWavePlayer
     {
         PlayCalled = true;
         PlaybackState = PlaybackState.Playing;
+
+        if (!_autoCompleteOnPlay) return;
+
         PlaybackState = PlaybackState.Stopped;
         PlaybackStopped?.Invoke(this, new StoppedEventArgs());
     }
@@ -60,12 +73,15 @@ public sealed class FakeWavePlayer : IWavePlayer
 public sealed class FakeAudioOutputDevice : IAudioOutputDevice
 {
     private readonly Exception? _throwOnInit;
+    private readonly bool _autoCompleteOnPlay;
 
-    public FakeAudioOutputDevice(string name, WaveFormat? mixFormat = null, Exception? throwOnInit = null)
+    public FakeAudioOutputDevice(string name, WaveFormat? mixFormat = null, Exception? throwOnInit = null,
+        bool autoCompleteOnPlay = true)
     {
         FriendlyName = name;
         MixFormat = mixFormat ?? new WaveFormat(44100, 16, 2);
         _throwOnInit = throwOnInit;
+        _autoCompleteOnPlay = autoCompleteOnPlay;
     }
 
     public string FriendlyName { get; }
@@ -75,7 +91,7 @@ public sealed class FakeAudioOutputDevice : IAudioOutputDevice
 
     public IWavePlayer CreatePlayer()
     {
-        var player = new FakeWavePlayer(_throwOnInit);
+        var player = new FakeWavePlayer(_throwOnInit, _autoCompleteOnPlay);
         Players.Add(player);
         return player;
     }
