@@ -97,6 +97,16 @@ loa ngoài, micro thật của bạn sẽ bắt lại tiếng đọc và cả ph
 - [ ] Rút thiết bị USB audio rồi cắm lại → app vẫn tìm đúng `CABLE Input`
 - [ ] Đặt `triggerHotkey` và `remoteHotkey.keys` trùng nhau, mở app
       → hộp thoại từ chối khởi động (BB-4)
-- [ ] Kill `VirtualMicTts.exe` từ Task Manager giữa lúc đang đọc
-      → tool lắng nghe được tắt (BB-1)
-- [ ] Làm hỏng cú pháp settings.json, mở app → balloon báo lỗi, app vẫn chạy với mặc định
+- [ ] Chọn "Thoát" trong tray menu giữa lúc đang đọc → tool lắng nghe được tắt trước khi app
+      thoát (BB-1, qua `Application.ApplicationExit`)
+
+  > **Giới hạn đã biết, không phải một bước kiểm tra:** nếu tiến trình bị buộc dừng đột ngột
+  > (Task Manager "End task" trên tiến trình không có cửa sổ chính gọi thẳng
+  > `TerminateProcess`, mất điện, hoặc runtime .NET tự sập), Windows không chạy
+  > `AppDomain.ProcessExit`/`Application.ApplicationExit` — `EmergencyRelease` không kịp gửi
+  > phím tắt và tool lắng nghe có thể vẫn đang BẬT. Đây là giới hạn thật của BB-1, không phải
+  > lỗi có thể sửa trong user-mode (một tiến trình bị kill cứng thì không còn cơ hội chạy thêm
+  > code). Nếu gặp trường hợp này, tự bấm Right Alt một lần để tắt tool.
+
+- [ ] Làm hỏng cú pháp settings.json, mở app → balloon **cảnh báo** (không phải lỗi) báo sai cú
+      pháp, app vẫn khởi động và chạy tiếp bình thường với cấu hình mặc định

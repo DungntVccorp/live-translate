@@ -13,6 +13,12 @@ card sound thật, nên không lẫn nhạc, tiếng thông báo, hay tiếng ng
 Song song với đó, app tự gửi `Right Alt` để bật tool trước khi đọc và tắt nó sau khi đọc
 xong.
 
+**Giới hạn cần biết:** việc tự tắt tool khi thoát chỉ chạy khi app thoát bình thường (menu
+"Thoát", hoặc đóng qua các đường thông thường khác). Nếu tiến trình bị buộc dừng đột ngột —
+Task Manager "End task", mất điện, hay runtime .NET tự sập — Windows không cho code dọn dẹp
+chạy nữa, nên tool lắng nghe có thể vẫn đang BẬT sau đó. Gặp trường hợp này, hãy tự bấm
+`Right Alt` một lần để tắt tool.
+
 Mặc định app **không** phát lại giọng đọc qua loa/tai nghe của chính máy bạn — chỉ tool
 lắng nghe (qua `CABLE Output`) nhận được. Lý do: nếu bật nghe lại sẵn mà thiết bị phát ra
 lại là loa ngoài, micro thật của bạn sẽ bắt lại chính tiếng đọc đó và cả phòng sẽ nghe
