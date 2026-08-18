@@ -26,8 +26,8 @@ public sealed class SpeechQueue
     private readonly IUserNotifier _notifier;
     private readonly Func<AppSettings> _settings;
 
-    private CancellationTokenSource? _cts;
-    private KeyCombo? _keyHeldDown;
+    private volatile CancellationTokenSource? _cts;
+    private volatile KeyCombo? _keyHeldDown;
 
     public SpeechQueue(
         IClipboardReader clipboard,
@@ -90,13 +90,19 @@ public sealed class SpeechQueue
             return;
         }
 
-        var monitor = ResolveMonitor(settings);
         var cts = new CancellationTokenSource();
         _cts = cts;
-        SetState(SpeechState.Speaking);
+        IAudioOutputDevice? monitor = null;
 
         try
         {
+            // SetState và ResolveMonitor nằm trong try: cả hai có thể ném (subscriber của
+            // StateChanged, hoặc COM khi thiết bị nghe lại vừa bị rút) và nếu thoát ra ngoài
+            // TriggerAsync thì _cts sẽ kẹt lại non-null mãi mãi (mọi lần bấm sau bị coi là
+            // phanh khẩn cấp) và primary bị rò rỉ.
+            SetState(SpeechState.Speaking);
+            monitor = ResolveMonitor(settings);
+
             var audio = await _tts.SynthesizeAsync(text.Text, cts.Token).ConfigureAwait(true);
 
             // Từ đây trở đi tool có thể đã được bật — mọi đường thoát phải tắt lại (BB-1).
@@ -104,8 +110,12 @@ public sealed class SpeechQueue
             {
                 if (settings.RemoteHotkey.Enabled)
                 {
-                    _sender.Press(settings.RemoteHotkey.Keys);
+                    // Ghi _keyHeldDown TRƯỚC khi gửi phím: Press() bắn sự kiện Blocked đồng bộ,
+                    // nếu subscriber ném thì cờ phải đã được đặt để còn có cơ hội giải phóng sau.
+                    // Giải phóng thừa (đã ghi nhưng chưa thực sự bật) chỉ gây bấm thêm một lần vô
+                    // hại; bỏ sót giải phóng thì tool kẹt bật vĩnh viễn — hậu quả nặng hơn nhiều.
                     _keyHeldDown = settings.RemoteHotkey.Keys;
+                    _sender.Press(settings.RemoteHotkey.Keys);
                 }
 
                 await _clock.DelayAsync(settings.RemoteHotkey.PreDelayMs, cts.Token).ConfigureAwait(true);
@@ -115,8 +125,11 @@ public sealed class SpeechQueue
             }
             finally
             {
-                _router.Stop();
-                ReleaseHeldKey();
+                // Nếu Stop() ném, ReleaseHeldKey() vẫn phải chạy — nếu không cờ kẹt lại non-null
+                // và lần TriggerAsync kế tiếp sẽ đảo ngược bất biến (bấm tắt ở đầu, bấm lại bật ở
+                // cuối, thay vì bật rồi tắt).
+                try { _router.Stop(); }
+                finally { ReleaseHeldKey(); }
             }
         }
         catch (OperationCanceledException)
@@ -133,7 +146,8 @@ public sealed class SpeechQueue
             // AudioRouter cố ý không dispose thiết bị được truyền vào, nên SpeechQueue —
             // nơi đã resolve primary/monitor từ catalog — phải giải phóng chúng ở đây.
             // Đặt trong finally ngoài cùng để mọi nhánh (thành công, lỗi engine/router,
-            // hủy giữa chừng) đều giải phóng đúng một lần.
+            // hủy giữa chừng) đều giải phóng đúng một lần. Nếu ResolveMonitor chưa kịp chạy
+            // hoặc trả về null thì monitor vẫn là null nên không có gì để dispose thừa.
             primary.Dispose();
             monitor?.Dispose();
 
@@ -145,19 +159,37 @@ public sealed class SpeechQueue
 
     /// <summary>
     /// Gọi từ hook ProcessExit. Nếu tool đang bật thì gửi phím tắt lần cuối (BB-1).
-    /// Chạy đồng bộ vì lúc thoát không còn cơ hội await.
+    /// Chạy đồng bộ vì lúc thoát không còn cơ hội await. Có thể chạy trên thread khác với
+    /// message loop (ProcessExit không đảm bảo thread), nên phần thân đua với TriggerAsync.
     /// </summary>
     public void EmergencyRelease()
     {
-        _cts?.Cancel();
+        try
+        {
+            _cts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // _cts vừa được finally của TriggerAsync dispose ngay sau khi đọc _cts ở trên;
+            // vô hại vì ReleaseHeldKey() bên dưới luôn chạy sau cùng bên phía TriggerAsync.
+            // Không được để throw thoát ra ngoài: đây là handler ProcessExit, ném ra sẽ chặn
+            // đứng các hook đăng ký sau nó.
+        }
+
         ReleaseHeldKey();
     }
 
+    /// <summary>
+    /// Giải phóng cờ giữ phím một cách nguyên tử. Có thể được gọi đồng thời từ hai thread
+    /// (message loop trong finally của TriggerAsync, và ProcessExit qua EmergencyRelease):
+    /// Interlocked.Exchange đảm bảo đúng một trong hai lần gọi thấy giá trị non-null và gửi
+    /// phím, lần còn lại thấy null và không làm gì — nếu không sẽ có thể gửi phím ba lần
+    /// (một số lẻ) khiến tool bị bật lại và kẹt bật vĩnh viễn (BB-1).
+    /// </summary>
     private void ReleaseHeldKey()
     {
-        if (_keyHeldDown is null) return;
-        var combo = _keyHeldDown;
-        _keyHeldDown = null;
+        var combo = Interlocked.Exchange(ref _keyHeldDown, null);
+        if (combo is null) return;
         _sender.Press(combo);
     }
 

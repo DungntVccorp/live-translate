@@ -358,10 +358,13 @@ public class SpeechQueueTests
 
         h.Queue.EmergencyRelease();
 
-        Assert.Equal(2, h.Sender.Pressed.Count);
-
         block.TrySetResult();
         await running;
+
+        // Kiểm tra SAU khi phiên đọc đã kết thúc hẳn: nếu ReleaseHeldKey không nguyên tử,
+        // phím thứ ba (do cả finally của TriggerAsync và EmergencyRelease cùng gửi) có thể
+        // đến muộn hơn assertion cũ, khiến bug bị bỏ lọt. Đếm ở đây bắt được nó.
+        Assert.Equal(2, h.Sender.Pressed.Count);
     }
 
     [Fact]

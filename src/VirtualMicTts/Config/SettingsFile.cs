@@ -10,7 +10,7 @@ public static class SettingsFile
 
       "output": {
         "deviceMatch": "CABLE Input",
-        "monitor": { "enabled": true, "deviceMatch": "", "volume": 0.6 }
+        "monitor": { "enabled": false, "deviceMatch": "", "volume": 0.6 }
       },
 
       "tts": {

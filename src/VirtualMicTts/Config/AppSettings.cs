@@ -22,7 +22,7 @@ public sealed record AppSettings(
 {
     public static AppSettings Defaults { get; } = new(
         new KeyCombo(KeyModifiers.Ctrl | KeyModifiers.Alt, VirtualKey.S),
-        new OutputSettings("CABLE Input", new MonitorSettings(true, "", 0.6f)),
+        new OutputSettings("CABLE Input", new MonitorSettings(false, "", 0.6f)),
         new TtsSettings("Microsoft Zira Desktop", 0, 100),
         new RemoteHotkeySettings(true, new KeyCombo(KeyModifiers.None, VirtualKey.RightAlt), 150, 250),
         new TextSettings(2000));
