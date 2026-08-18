@@ -1,0 +1,63 @@
+using System.Text;
+
+namespace VirtualMicTts.Config;
+
+public static class SettingsFile
+{
+    public const string DefaultJson = """
+    {
+      "triggerHotkey": "Ctrl+Alt+S",
+
+      "output": {
+        "deviceMatch": "CABLE Input",
+        "monitor": { "enabled": true, "deviceMatch": "", "volume": 0.6 }
+      },
+
+      "tts": {
+        "voice": "Microsoft Zira Desktop",
+        "rate": 0,
+        "volume": 100
+      },
+
+      "remoteHotkey": {
+        "enabled": true,
+        "keys": "RAlt",
+        "mode": "toggle",
+        "preDelayMs": 150,
+        "postDelayMs": 250
+      },
+
+      "text": { "maxChars": 2000 }
+    }
+    """;
+
+    public static string DefaultPath => Path.Combine(AppContext.BaseDirectory, "settings.json");
+
+    public static SettingsLoadResult ReadOrCreate(string path)
+    {
+        if (!File.Exists(path))
+        {
+            try
+            {
+                File.WriteAllText(path, DefaultJson, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+                return new SettingsLoadResult(AppSettings.Defaults,
+                    new[] { $"Đã tạo {path} với cấu hình mặc định." }, null);
+            }
+            catch (IOException ex)
+            {
+                return new SettingsLoadResult(AppSettings.Defaults,
+                    new[] { $"Không tạo được {path}: {ex.Message} — dùng cấu hình mặc định." }, null);
+            }
+        }
+
+        try
+        {
+            return SettingsLoader.Load(File.ReadAllText(path));
+        }
+        catch (IOException ex)
+        {
+            return new SettingsLoadResult(AppSettings.Defaults,
+                new[] { $"Không đọc được {path}: {ex.Message} — dùng cấu hình mặc định." }, null);
+        }
+    }
+}
