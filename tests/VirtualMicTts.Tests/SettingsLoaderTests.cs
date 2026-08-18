@@ -181,4 +181,25 @@ public class SettingsLoaderTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+
+    [Fact]
+    public void ReadOrCreate_DuongDanKhongGhiDuoc_DungMacDinhVaCanhBao_KhongNemException()
+    {
+        // "path" thực chất là một thư mục đã tồn tại — File.WriteAllText vào đó
+        // ném UnauthorizedAccessException (không phải IOException) trên Windows.
+        var path = Path.Combine(Path.GetTempPath(), $"vmt-dir-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(path);
+        try
+        {
+            var result = SettingsFile.ReadOrCreate(path);
+
+            Assert.Equal(AppSettings.Defaults, result.Settings);
+            Assert.Null(result.FatalError);
+            Assert.NotEmpty(result.Warnings);
+        }
+        finally
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        }
+    }
 }

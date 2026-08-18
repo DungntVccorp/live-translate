@@ -43,7 +43,7 @@ public static class SettingsFile
                 return new SettingsLoadResult(AppSettings.Defaults,
                     new[] { $"Đã tạo {path} với cấu hình mặc định." }, null);
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
                 return new SettingsLoadResult(AppSettings.Defaults,
                     new[] { $"Không tạo được {path}: {ex.Message} — dùng cấu hình mặc định." }, null);
@@ -54,7 +54,7 @@ public static class SettingsFile
         {
             return SettingsLoader.Load(File.ReadAllText(path));
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return new SettingsLoadResult(AppSettings.Defaults,
                 new[] { $"Không đọc được {path}: {ex.Message} — dùng cấu hình mặc định." }, null);
