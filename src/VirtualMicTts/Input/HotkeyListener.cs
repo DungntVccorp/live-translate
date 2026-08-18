@@ -25,6 +25,8 @@ public sealed class HotkeyListener : IHotkeyListener
 
     public event EventHandler? Triggered;
 
+    public bool IsRegistered => _registered;
+
     public bool Register(KeyCombo combo)
     {
         Unregister();

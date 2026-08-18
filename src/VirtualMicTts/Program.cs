@@ -157,8 +157,9 @@ internal static class Program
 
     /// <summary>
     /// Xử lý "Tải lại cấu hình": đọc lại settings.json và áp dụng đầy đủ — giọng/tốc độ/âm
-    /// lượng, phím tắt (đăng ký lại nếu đổi, khôi phục phím cũ nếu phím mới bị ứng dụng khác
-    /// chiếm), rồi đồng bộ checkbox/tick trên tray. Không chạy khi đang đọc: SpeechSynthesizer
+    /// lượng, phím tắt (đăng ký lại nếu đổi HOẶC nếu hiện không có phím tắt nào đang hoạt động,
+    /// khôi phục phím cũ nếu phím mới bị ứng dụng khác chiếm), rồi đồng bộ checkbox/tick trên
+    /// tray. Không chạy khi đang đọc: SpeechSynthesizer
     /// không thread-safe và SelectVoice/SetRate không được semaphore của SapiTtsEngine bảo vệ,
     /// nên áp dụng lại giọng/tốc độ giữa lúc đang tổng hợp sẽ đụng đúng race mà việc khóa menu
     /// Giọng/Tốc độ lúc đang đọc đã cố tránh.
@@ -211,26 +212,40 @@ internal static class Program
                 $"'{tts.SelectedVoice?.Name}' thay thế.");
         }
 
-        if (settings.TriggerHotkey != previousTrigger)
+        // Thử đăng ký lại không chỉ khi tổ hợp đổi, mà cả khi hiện KHÔNG có phím tắt nào đang
+        // hoạt động (IsRegistered == false) — trường hợp lần reload trước bị ứng dụng khác
+        // chiếm cả phím mới lẫn phím khôi phục. Nếu không có nhánh "|| !hotkeys.IsRegistered"
+        // thì khi settings.TriggerHotkey không đổi so với lần trước, khối này bị bỏ qua hoàn
+        // toàn và app kẹt không có phím tắt nào cho tới khi khởi động lại — dù người dùng đã
+        // đóng ứng dụng đang chiếm tổ hợp và bấm "Tải lại cấu hình" lần nữa.
+        if (settings.TriggerHotkey != previousTrigger || !hotkeys.IsRegistered)
         {
-            var rejected = settings.TriggerHotkey;
-            if (hotkeys.Register(rejected))
+            var desired = settings.TriggerHotkey;
+            if (hotkeys.Register(desired))
             {
-                tray.Notify(NotifyLevel.Info, $"Đã đổi phím tắt sang '{rejected}'.");
+                tray.Notify(NotifyLevel.Info, $"Phím tắt đang dùng: '{desired}'.");
             }
             else
             {
-                // Register() đã Unregister() phím cũ trước khi thử đăng ký phím mới, nên lúc
-                // này KHÔNG còn phím tắt nào được đăng ký — phải khôi phục phím cũ ngay, nếu
-                // không app mất luôn khả năng kích hoạt bằng phím tắt cho tới khi khởi động lại.
+                // Register() đã Unregister() phím cũ (nếu có) trước khi thử phím mới, nên lúc
+                // này KHÔNG còn phím tắt nào được đăng ký — thử khôi phục phím trước đó ngay.
                 var restored = hotkeys.Register(previousTrigger);
+
+                // Dù restored có thành công hay không, settings vẫn ghi previousTrigger: đây
+                // không phải khẳng định nó đang hoạt động, mà là combo sẽ được thử đăng ký lại
+                // ở lần "Tải lại cấu hình" kế tiếp — điều kiện !hotkeys.IsRegistered phía trên
+                // đảm bảo lần sau chắc chắn thử lại dù settings.TriggerHotkey không đổi.
                 settings = settings with { TriggerHotkey = previousTrigger };
+
                 tray.Notify(NotifyLevel.Error,
-                    $"Không đăng ký được phím tắt mới '{rejected}' — ứng dụng khác đang chiếm tổ " +
-                    "hợp này. " +
+                    $"Không đăng ký được phím tắt '{desired}' — ứng dụng khác đang chiếm tổ hợp " +
+                    "này. " +
                     (restored
                         ? $"Vẫn dùng phím tắt cũ '{previousTrigger}'."
-                        : "Không khôi phục được phím tắt cũ — hãy khởi động lại app."));
+                        : $"Hiện KHÔNG có phím tắt nào đang hoạt động. Hãy giải phóng tổ hợp " +
+                          $"'{previousTrigger}' (đóng ứng dụng đang chiếm nó) hoặc đổi " +
+                          "triggerHotkey trong settings.json, rồi bấm 'Tải lại cấu hình' lần nữa " +
+                          "để thử đăng ký lại — không cần khởi động lại app."));
             }
         }
 
