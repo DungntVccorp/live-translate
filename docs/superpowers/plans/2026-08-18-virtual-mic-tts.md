@@ -124,7 +124,6 @@ Ghi `src/VirtualMicTts/VirtualMicTts.csproj`:
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>VirtualMicTts</RootNamespace>
     <AssemblyName>VirtualMicTts</AssemblyName>
-    <Platforms>x64</Platforms>
   </PropertyGroup>
 
   <ItemGroup>
@@ -146,7 +145,6 @@ Ghi `tests/VirtualMicTts.Tests/VirtualMicTts.Tests.csproj`:
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <Platforms>x64</Platforms>
   </PropertyGroup>
 
   <ItemGroup>
@@ -2789,7 +2787,7 @@ public class SpeechQueueTests
         var clock = new FakeClock(log);
         var notifier = new FakeNotifier();
 
-        var stub = new IAudioDeviceCatalogStub(primary, monitorDevice);
+        var stub = new DeviceCatalogStub(primary, monitorDevice);
 
         var queue = new SpeechQueue(
             clipboardReader, stub, new FakeTtsEngine(log, synthesizeThrows, blockSynthesize),
@@ -2807,7 +2805,7 @@ public class SpeechQueueTests
         var sender = new FakeHotkeySender(log);
         var clock = new FakeClock(log);
         var notifier = new FakeNotifier();
-        var stub = new IAudioDeviceCatalogStub(new FakeAudioOutputDevice("CABLE Input"),
+        var stub = new DeviceCatalogStub(new FakeAudioOutputDevice("CABLE Input"),
                                               new FakeAudioOutputDevice("Headphones"));
 
         var queue = new SpeechQueue(clipboard, stub, new FakeTtsEngine(log), router, sender,
@@ -2817,12 +2815,12 @@ public class SpeechQueueTests
     }
 
     /// <summary>Trả "CABLE Input" cho match chứa "CABLE", "Headphones" cho match chứa "Head".</summary>
-    private sealed class IAudioDeviceCatalogStub : VirtualMicTts.Audio.IAudioDeviceCatalog
+    private sealed class DeviceCatalogStub : VirtualMicTts.Audio.IAudioDeviceCatalog
     {
         private readonly VirtualMicTts.Audio.IAudioOutputDevice? _primary;
         private readonly VirtualMicTts.Audio.IAudioOutputDevice _monitor;
 
-        public IAudioDeviceCatalogStub(VirtualMicTts.Audio.IAudioOutputDevice? primary,
+        public DeviceCatalogStub(VirtualMicTts.Audio.IAudioOutputDevice? primary,
                                       VirtualMicTts.Audio.IAudioOutputDevice monitor)
         {
             _primary = primary;
@@ -3951,24 +3949,25 @@ git commit -m "feat: ghep noi hotkey listener, tray app va entry point"
 - Consumes: toàn bộ app từ Task 9
 - Produces: `publish/VirtualMicTts.exe` chạy độc lập
 
-- [ ] **Step 1: Thêm cấu hình publish**
+- [ ] **Step 1: Thêm cấu hình publish (chỉ áp dụng khi publish)**
 
-Thêm vào `PropertyGroup` chính trong `src/VirtualMicTts/VirtualMicTts.csproj`:
+**KHÔNG** đặt `RuntimeIdentifier`/`SelfContained` vào `PropertyGroup` chính. Nếu đặt ở đó, `dotnet build` và `dotnet test` cũng build self-contained theo RID, và project test tham chiếu tới project exe sẽ sinh lỗi/cảnh báo RID-mismatch — làm hỏng chính bước xác nhận test của task này.
+
+Thay vào đó thêm một `PropertyGroup` có điều kiện vào `src/VirtualMicTts/VirtualMicTts.csproj`, ngay trước `</Project>`:
 
 ```xml
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
 ```
 
 - [ ] **Step 2: Xuất bản**
 
-Run:
+Truyền RID và single-file trên dòng lệnh, không qua csproj:
 
 ```bash
-dotnet publish src/VirtualMicTts/VirtualMicTts.csproj -c Release -o publish
+dotnet publish src/VirtualMicTts/VirtualMicTts.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 ```
 
 Expected: `publish/VirtualMicTts.exe` và `publish/settings.json` tồn tại. Kiểm tra:
@@ -4087,7 +4086,8 @@ Hai giá trị hay phải tinh chỉnh:
 
 ```bash
 dotnet test                                                  # chạy toàn bộ test
-dotnet publish src/VirtualMicTts -c Release -o publish        # build ra 1 file .exe
+dotnet publish src/VirtualMicTts -c Release -r win-x64 \
+  --self-contained true -p:PublishSingleFile=true -o publish  # build ra 1 file .exe
 ```
 
 Thiết kế: `docs/superpowers/specs/2026-08-18-virtual-mic-tts-design.md`
