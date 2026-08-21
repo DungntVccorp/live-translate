@@ -58,12 +58,27 @@ public sealed class AudioRouter : IAudioRouter
     private async Task PlayOnAsync(byte[] pcm, WaveFormat sourceFormat,
         IAudioOutputDevice device, float volume, CancellationToken ct)
     {
-        IWaveProvider source = new RawSourceWaveStream(new MemoryStream(pcm, writable: false), sourceFormat);
+        // Tách chuỗi dispose ra biến riêng thay vì một biểu thức duy nhất: phải dispose
+        // MemoryStream, RawSourceWaveStream, và resampler (nếu adapter tạo mới). Production
+        // luôn cần resample vì SAPI ra 16 kHz mono còn CABLE Input chạy 44,1 kHz stereo, nên
+        // đường này chạy mỗi lần bấm hotkey — rò rỉ tích lũy. VolumeWaveProvider16 không
+        // implement IDisposable trong NAudio nên không cần dispose.
+        var ms = new MemoryStream(pcm, writable: false);
+        var raw = new RawSourceWaveStream(ms, sourceFormat);
+        IWaveProvider current = raw;
 
         if (volume < 0.999f && sourceFormat.BitsPerSample == 16)
-            source = new VolumeWaveProvider16(source) { Volume = volume };
+        {
+            // VolumeWaveProvider16 không implement IDisposable (NAudio thiết kế vậy — nó chỉ
+            // giữ tham chiếu tới provider bên trong); chỉ cần tạo wrapper, không dispose.
+            current = new VolumeWaveProvider16(current) { Volume = volume };
+        }
 
-        var adapted = _adapter.Adapt(source, device.MixFormat);
+        var adapted = _adapter.Adapt(current, device.MixFormat);
+        // Adapter trả về cùng tham chiếu khi định dạng khớp, và một wrapper mới (MediaFoundationResampler)
+        // khi không khớp. Chỉ dispose wrapper mới — nếu không sẽ double-dispose và ném.
+        var adapterCreatedWrapper = !ReferenceEquals(adapted, current);
+
         var player = device.CreatePlayer();
 
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -92,6 +107,12 @@ public sealed class AudioRouter : IAudioRouter
         {
             lock (_gate) _active.Remove(player);
             player.Dispose();
+            // Thứ tự: ngoài vào trong. RawSourceWaveStream.Dispose giải phóng MemoryStream bên
+            // trong nó, nên không dispose ms trước raw. Adapter wrapper (nếu adapter tạo mới)
+            // không tự dispose đầu vào, nên phải dispose tay. VolumeWaveProvider16 không
+            // IDisposable nên bỏ qua.
+            if (adapterCreatedWrapper && adapted is IDisposable adapterWrapper) adapterWrapper.Dispose();
+            raw.Dispose();
         }
     }
 }

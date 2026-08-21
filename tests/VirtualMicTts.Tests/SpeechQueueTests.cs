@@ -196,6 +196,31 @@ public class SpeechQueueTests
         Assert.Contains("stop", h.Log.Entries);
     }
 
+    // ---- Test 4b: hủy giữa lúc tổng hợp ----------------------------------------
+
+    [Fact]
+    public async Task TriggerAsync_HuyGiuaLucTongHop_KhongPressLanNao()
+    {
+        // Tương tự test "HuyGiuaLucPhat" nhưng chặn sớm hơn — ngay từ bước synthesize. Vì tool
+        // chưa bao giờ được bật, không có gì phải tắt (BB-1 ở dạng "đếm chẵn" = 0 là hợp lệ).
+        // Hook `blockSynthesize` đã có sẵn trong Build() mà chưa từng được dùng; bổ sung test này
+        // để chứng minh đường hủy-sớm không bị bỏ qua — quan trọng vì nếu sai, tool có thể
+        // được bật khi chưa có gì để đọc.
+        var block = new TaskCompletionSource();
+        var h = Build(blockSynthesize: block);
+
+        var running = h.Queue.TriggerAsync();
+        await WaitFor(() => h.Log.Entries.Contains("synthesize"));
+
+        await h.Queue.TriggerAsync();   // phanh khẩn cấp
+        block.TrySetResult();
+        await running;
+
+        Assert.Equal(1, h.Log.CountOf("synthesize"));
+        Assert.DoesNotContain("play", h.Log.Entries);
+        Assert.Empty(h.Sender.Pressed);
+    }
+
     // ---- Test 5, 6: không có gì để phát (BB-2, BB-3) ---------------------------
 
     [Fact]

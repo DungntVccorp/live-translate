@@ -164,19 +164,22 @@ public sealed class SpeechQueue
     /// </summary>
     public void EmergencyRelease()
     {
-        try
-        {
-            _cts?.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-            // _cts vừa được finally của TriggerAsync dispose ngay sau khi đọc _cts ở trên;
-            // vô hại vì ReleaseHeldKey() bên dưới luôn chạy sau cùng bên phía TriggerAsync.
-            // Không được để throw thoát ra ngoài: đây là handler ProcessExit, ném ra sẽ chặn
-            // đứng các hook đăng ký sau nó.
-        }
-
-        ReleaseHeldKey();
+        // Giải phóng phím là hành động bảo vệ BB-1 và không được phụ thuộc vào việc hủy —
+        // phải chạy TRƯỚC bất cứ điều gì có thể ném hoặc chặn. Cancel() chạy các callback hủy
+        // đăng ký một cách đồng bộ, và callback của AudioRouter gọi WasapiOut.Stop(), vốn join
+        // playback thread; nếu callback đó ném thứ gì khác ObjectDisposedException (AggregateException
+        // chẳng hạn) hoặc bị treo trên một thiết bị âm thanh chậm/kẹt, đặt ReleaseHeldKey() sau Cancel()
+        // sẽ khiến nó không bao giờ chạy — một finally không cứu được trường hợp bị chặn, chỉ đảo thứ
+        // tự mới cứu được. Cái giá chấp nhận của việc đảo thứ tự: tool có thể tắt trước khi tối đa một
+        // buffer WASAPI (~100ms) âm thanh còn đang chảy vào cable — đây là hướng an toàn vì tool đã
+        // ngừng nghe nên không có gì lọt ra; thứ tự cũ rủi ro theo chiều ngược lại (tool vẫn bật thêm
+        // một lúc sau khi hủy). catch (Exception) rộng ở cả hai dòng là cố ý, không phải cẩu thả: đây
+        // là handler ProcessExit, để throw thoát ra ngoài sẽ chặn đứng các hook đăng ký sau nó — có
+        // trường hợp thực sự xảy ra: sau khi thoát êm, finally của Main đã dispose TrayApp, nên nếu lần
+        // gửi phím giải phóng này khiến sender bắn sự kiện Blocked, handler của nó sẽ gọi ShowBalloonTip
+        // trên một NotifyIcon đã bị dispose.
+        try { ReleaseHeldKey(); } catch (Exception) { }
+        try { _cts?.Cancel(); } catch (Exception) { }
     }
 
     /// <summary>

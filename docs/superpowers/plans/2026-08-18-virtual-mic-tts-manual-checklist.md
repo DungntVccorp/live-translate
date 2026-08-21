@@ -80,6 +80,27 @@ loa ngoài, micro thật của bạn sẽ bắt lại tiếng đọc và cả ph
 - [ ] Sao chép một đoạn dài, bấm `Ctrl+Alt+S`, rồi bấm lại giữa lúc đang đọc
       → dừng ngay và tool tắt (BB-1)
 
+## Cảnh báo trước khi chạy (đọc trước khi test)
+
+- [ ] **Bố cục bàn phím có phím AltGr:** nếu bố cục hiện tại của bạn (vd US-International,
+      nhiều bố cục châu Âu) định nghĩa AltGr, `KeyboardLayoutProbe.CurrentLayoutHasAltGr()`
+      trả về `true`. Trên những bố cục này Right Alt có thể bị trình khác diễn dịch khác —
+      tool lắng nghe phải được cấu hình để chấp nhận chính tổ hợp này (Right Alt đơn thuần),
+      nếu không phím tắt tắt/bật sẽ không hoạt động. Nếu bạn dùng một trong các bố cục đó,
+      hãy đảm bảo tool lắng nghe đang dùng Right Alt chứ không phải Left Alt hay một tổ hợp khác.
+
+- [ ] **UIPI / quyền gửi phím tắt liên tiến trình:** nếu `VirtualMicTts.exe` chạy ở mức
+      truy cập (integrity level) thấp hơn tool lắng nghe (ví dụ bạn chạy tool lắng nghe
+      với "Run as administrator" còn app chạy bình thường), Windows sẽ **chặn** SendInput
+      gửi Right Alt vào tool kia — app sẽ báo "Gửi phím tắt bị chặn" qua balloon. Nếu
+      gặp cảnh báo này, chạy `VirtualMicTts.exe` ở cùng mức với tool lắng nghe (cả hai
+      bình thường, hoặc cả hai "as administrator") rồi bấm "Tải lại cấu hình".
+
+- [ ] **Khởi động bùng balloon (Windows throttling):** lúc khởi động, NotifyIcon có thể
+      bắn một vài balloon liên tiếp (vd "giọng thay thế" + "đã sẵn sàng"). Windows chỉ hiện
+      balloon đầu tiên rồi lặng lẽ bỏ qua phần còn lại trong vài giây — đây là hành vi
+      của hệ thống, không phải lỗi app. Nếu cần xem tất cả, mở Action Center.
+
 ## Tinh chỉnh độ trễ
 
 - [ ] Nếu tool bị mất chữ đầu câu → tăng `preDelayMs`
