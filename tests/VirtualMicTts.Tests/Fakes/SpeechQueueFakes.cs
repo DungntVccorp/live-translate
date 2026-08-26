@@ -147,3 +147,42 @@ public sealed class FakeNotifier : IUserNotifier
 
     public void Notify(NotifyLevel level, string message) => Messages.Add((level, message));
 }
+
+/// <summary>
+/// Giả lập việc người dùng còn giữ phím tắt kích hoạt. Trả true cho
+/// <paramref name="heldForCalls"/> lần gọi đầu rồi false mãi — mô phỏng tay được thả ra.
+/// </summary>
+public sealed class FakeModifierKeyProbe : IModifierKeyProbe
+{
+    private readonly ActionLog? _log;
+    private int _remaining;
+
+    public FakeModifierKeyProbe(int heldForCalls = 0, ActionLog? log = null)
+    {
+        _remaining = heldForCalls;
+        _log = log;
+    }
+
+    public int CallCount { get; private set; }
+
+    public bool AnyModifierHeld()
+    {
+        CallCount++;
+        if (_remaining <= 0) return false;
+        _remaining--;
+        _log?.Add("modifier-held");
+        return true;
+    }
+}
+
+/// <summary>Luôn báo còn giữ phím — dùng để kiểm đường hết thời gian chờ.</summary>
+public sealed class AlwaysHeldModifierKeyProbe : IModifierKeyProbe
+{
+    public int CallCount { get; private set; }
+
+    public bool AnyModifierHeld()
+    {
+        CallCount++;
+        return true;
+    }
+}

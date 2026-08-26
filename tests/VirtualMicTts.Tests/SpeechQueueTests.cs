@@ -27,7 +27,8 @@ public class SpeechQueueTests
         Exception? synthesizeThrows = null,
         Exception? playThrows = null,
         TaskCompletionSource? blockSynthesize = null,
-        TaskCompletionSource? blockPlay = null)
+        TaskCompletionSource? blockPlay = null,
+        IModifierKeyProbe? modifiers = null)
     {
         var log = new ActionLog();
         var primary = deviceFound ? new FakeAudioOutputDevice("CABLE Input") : null;
@@ -53,7 +54,8 @@ public class SpeechQueueTests
 
         var queue = new SpeechQueue(
             clipboardReader, stub, new FakeTtsEngine(log, synthesizeThrows, blockSynthesize),
-            router, sender, clock, notifier, () => settings);
+            router, sender, clock, notifier,
+            modifiers ?? new FakeModifierKeyProbe(), () => settings);
 
         return new Harness(queue, log, sender, router, clipboardReader, clock, notifier);
     }
@@ -71,7 +73,7 @@ public class SpeechQueueTests
                                               new FakeAudioOutputDevice("Headphones"));
 
         var queue = new SpeechQueue(clipboard, stub, new FakeTtsEngine(log), router, sender,
-                                    clock, notifier, () => settings);
+                                    clock, notifier, new FakeModifierKeyProbe(), () => settings);
 
         return new Harness(queue, log, sender, router, clipboard, clock, notifier);
     }
@@ -219,6 +221,68 @@ public class SpeechQueueTests
         Assert.Equal(1, h.Log.CountOf("synthesize"));
         Assert.DoesNotContain("play", h.Log.Entries);
         Assert.Empty(h.Sender.Pressed);
+    }
+
+    // ---- Chờ thả phím tắt kích hoạt trước khi gửi phím ra ngoài ----------------
+
+    [Fact]
+    public async Task TriggerAsync_ConGiuPhimTat_ChoThaRoiMoiGuiPhim()
+    {
+        // Bug thật gặp khi chạy: hotkey fire lúc key-down nên tay còn đang giữ Ctrl+Alt của
+        // "Ctrl+Alt+S". SendInput bơm phím vào cùng luồng input với bàn phím thật, nên ứng dụng
+        // đích nhận Ctrl+Alt+<phím> chứ không phải <phím> trơn và bỏ qua. Lần gửi thứ hai (sau
+        // khi đọc xong, tay đã thả từ lâu) mới khớp — người dùng thấy tool bật SAU khi đọc xong.
+        var h = Build(modifiers: new FakeModifierKeyProbe(heldForCalls: 3));
+
+        await h.Queue.TriggerAsync();
+
+        // 3 nhịp chờ 20ms xen vào TRƯỚC lần press đầu, không phải sau.
+        Assert.Equal(new[] { 20, 20, 20, 150, 250 }, h.Clock.Delays);
+        var entries = h.Log.Entries;
+        Assert.Equal("delay:20", entries[entries.IndexOf("press") - 1]);
+    }
+
+    [Fact]
+    public async Task TriggerAsync_KhongGiuPhimTat_KhongChoThem()
+    {
+        var h = Build(modifiers: new FakeModifierKeyProbe(heldForCalls: 0));
+
+        await h.Queue.TriggerAsync();
+
+        Assert.Equal(new[] { 150, 250 }, h.Clock.Delays);
+    }
+
+    [Fact]
+    public async Task TriggerAsync_PhimKetCung_HetThoiGianChoVanDocTiep()
+    {
+        // Phím kẹt cứng (hoặc người dùng cố ý giữ Shift) không được treo vĩnh viễn một lần đọc.
+        var probe = new AlwaysHeldModifierKeyProbe();
+        var h = Build(modifiers: probe);
+
+        await h.Queue.TriggerAsync();
+
+        Assert.Contains("play", h.Log.Entries);
+        Assert.Equal(2, h.Sender.Pressed.Count);
+        // Trần 3000ms / nhịp 20ms = 150 nhịp chờ, rồi đi tiếp.
+        Assert.Equal(150, h.Clock.Delays.Count(d => d == 20));
+    }
+
+    [Fact]
+    public async Task TriggerAsync_TuDongLapLaiTrongLucChoThaPhim_KhongHuyPhien()
+    {
+        // RegisterHotKey bắn WM_HOTKEY lặp lại theo nhịp auto-repeat của bàn phím khi tổ hợp
+        // vẫn đang được giữ (~500ms rồi ~30 lần/giây). Vì vòng chờ chỉ chạy trong lúc phím còn
+        // được giữ, hai cửa sổ thời gian này trùng khớp nhau: nếu coi lần fire lặp lại là phanh
+        // khẩn cấp thì mọi lần giữ phím hơi lâu sẽ tự hủy phiên và người dùng thấy "không có gì
+        // xảy ra". Trong lúc chờ thả phím, lần kích hoạt thêm phải bị bỏ qua.
+        var h = Build(modifiers: new FakeModifierKeyProbe(heldForCalls: 2));
+
+        await h.Queue.TriggerAsync();   // FakeClock đồng bộ nên chạy trọn phiên
+        await h.Queue.TriggerAsync();   // phiên thứ hai, độc lập
+
+        // Cả hai phiên đều hoàn tất bình thường: 2 press mỗi phiên.
+        Assert.Equal(4, h.Sender.Pressed.Count);
+        Assert.Equal(2, h.Log.CountOf("play"));
     }
 
     // ---- Test 5, 6: không có gì để phát (BB-2, BB-3) ---------------------------

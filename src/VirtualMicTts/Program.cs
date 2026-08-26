@@ -62,7 +62,8 @@ internal static class Program
 
         try
         {
-            queue = new SpeechQueue(clipboard, catalog, tts, router, sender, clock, tray, () => settings);
+            queue = new SpeechQueue(clipboard, catalog, tts, router, sender, clock, tray,
+                                    new Win32ModifierKeyProbe(), () => settings);
             queue.StateChanged += (_, state) => tray.OnStateChanged(state);
             sender.Blocked += (_, message) => tray.Notify(NotifyLevel.Error, message);
 

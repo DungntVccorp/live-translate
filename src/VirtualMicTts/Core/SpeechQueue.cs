@@ -24,10 +24,18 @@ public sealed class SpeechQueue
     private readonly IHotkeySender _sender;
     private readonly IClock _clock;
     private readonly IUserNotifier _notifier;
+    private readonly IModifierKeyProbe _modifiers;
     private readonly Func<AppSettings> _settings;
+
+    /// <summary>Tối đa bao lâu chịu chờ người dùng thả phím tắt kích hoạt.</summary>
+    private const int MaxWaitForKeyReleaseMs = 3000;
+
+    /// <summary>Nhịp kiểm tra trạng thái phím trong lúc chờ.</summary>
+    private const int KeyReleasePollMs = 20;
 
     private volatile CancellationTokenSource? _cts;
     private volatile KeyCombo? _keyHeldDown;
+    private volatile bool _waitingForRelease;
 
     public SpeechQueue(
         IClipboardReader clipboard,
@@ -37,6 +45,7 @@ public sealed class SpeechQueue
         IHotkeySender sender,
         IClock clock,
         IUserNotifier notifier,
+        IModifierKeyProbe modifiers,
         Func<AppSettings> settings)
     {
         _clipboard = clipboard;
@@ -46,6 +55,7 @@ public sealed class SpeechQueue
         _sender = sender;
         _clock = clock;
         _notifier = notifier;
+        _modifiers = modifiers;
         _settings = settings;
     }
 
@@ -58,6 +68,14 @@ public sealed class SpeechQueue
         // Phanh khẩn cấp: đang đọc thì lần bấm thứ hai là lệnh dừng, không phải lệnh đọc thêm.
         if (_cts is not null)
         {
+            // Ngoại lệ: trong lúc còn đang chờ người dùng thả phím tắt, RegisterHotKey vẫn bắn
+            // WM_HOTKEY lặp lại theo nhịp auto-repeat của bàn phím (~500ms rồi ~30 lần/giây).
+            // Vòng chờ chỉ chạy khi phím còn được giữ, nên hai cửa sổ thời gian này trùng khớp:
+            // coi lần fire lặp lại là phanh khẩn cấp sẽ khiến mọi lần giữ phím hơi lâu tự hủy
+            // phiên đọc. Bỏ qua thay vì hủy. Không mất khả năng phanh: vòng chờ có trần 3 giây
+            // và kết thúc ngay khi người dùng thả tay, sau đó phanh hoạt động lại bình thường.
+            if (_waitingForRelease) return;
+
             _cts.Cancel();
             return;
         }
@@ -110,6 +128,14 @@ public sealed class SpeechQueue
             {
                 if (settings.RemoteHotkey.Enabled)
                 {
+                    // Chờ người dùng thả phím tắt kích hoạt TRƯỚC khi gửi phím ra ngoài.
+                    // Bắt buộc: SendInput bơm phím vào cùng luồng input với bàn phím thật, nên nếu
+                    // Ctrl+Alt của "Ctrl+Alt+S" còn đang được giữ, ứng dụng đích nhận được
+                    // Ctrl+Alt+<phím> chứ không phải <phím> trơn và sẽ không khớp phím tắt của nó.
+                    // Hotkey fire ngay lúc key-down, còn tổng hợp giọng câu ngắn chỉ mất ~100ms,
+                    // nên lần gửi đầu gần như luôn rơi vào lúc tay còn đang giữ phím.
+                    await WaitForModifiersReleasedAsync(cts.Token).ConfigureAwait(true);
+
                     // Ghi _keyHeldDown TRƯỚC khi gửi phím: Press() bắn sự kiện Blocked đồng bộ,
                     // nếu subscriber ném thì cờ phải đã được đặt để còn có cơ hội giải phóng sau.
                     // Giải phóng thừa (đã ghi nhưng chưa thực sự bật) chỉ gây bấm thêm một lần vô
@@ -180,6 +206,32 @@ public sealed class SpeechQueue
         // trên một NotifyIcon đã bị dispose.
         try { ReleaseHeldKey(); } catch (Exception) { }
         try { _cts?.Cancel(); } catch (Exception) { }
+    }
+
+    /// <summary>
+    /// Chờ tới khi không còn phím modifier nào được giữ vật lý, tối đa
+    /// <see cref="MaxWaitForKeyReleaseMs"/>. Hết thời gian thì vẫn đi tiếp: gửi phím có thể
+    /// không khớp vẫn tốt hơn là không đọc gì cả, và một phím kẹt cứng (hoặc người dùng cố ý
+    /// giữ Shift) không được phép treo vĩnh viễn một lần đọc.
+    /// </summary>
+    private async Task WaitForModifiersReleasedAsync(CancellationToken ct)
+    {
+        _waitingForRelease = true;
+        try
+        {
+            var waited = 0;
+            while (_modifiers.AnyModifierHeld() && waited < MaxWaitForKeyReleaseMs)
+            {
+                await _clock.DelayAsync(KeyReleasePollMs, ct).ConfigureAwait(true);
+                waited += KeyReleasePollMs;
+            }
+        }
+        finally
+        {
+            // finally, không phải gán sau vòng lặp: nếu hủy hoặc clock ném thì cờ vẫn phải hạ,
+            // nếu không mọi lần bấm sau đó sẽ bị bỏ qua vĩnh viễn (mất luôn cả phanh khẩn cấp).
+            _waitingForRelease = false;
+        }
     }
 
     /// <summary>
