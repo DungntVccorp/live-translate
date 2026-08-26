@@ -105,6 +105,10 @@ loa ngoài, micro thật của bạn sẽ bắt lại tiếng đọc và cả ph
 
 - [ ] Nếu tool bị mất chữ đầu câu → tăng `preDelayMs`
 - [ ] Nếu tool bị mất chữ cuối câu → tăng `postDelayMs`
+- [ ] Nếu tool KHÔNG nhận lần gửi đầu (bật muộn, hoặc chỉ bật sau khi đọc xong) → tăng
+      `postReleaseDelayMs`. Dùng menu "Kiểm tra phím tắt" làm bản so chiếu: menu đó gửi phím khi
+      không có phím nào đang giữ, nên nếu menu chạy đúng mà phím tắt không, nguyên nhân là
+      khoảng lắng còn quá ngắn
 - [ ] Sau khi sửa settings.json, dùng menu "Tải lại cấu hình" và thử lại
 
 ## Các trường hợp biên

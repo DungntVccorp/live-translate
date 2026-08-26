@@ -5,3 +5,6 @@ obj/
 publish/
 *.log
 .superpowers/
+
+# Cau hinh cuc bo cua Claude Code (chua token, khong duoc commit)
+.claude/

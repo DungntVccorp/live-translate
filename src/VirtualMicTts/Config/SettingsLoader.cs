@@ -76,7 +76,9 @@ public static class SettingsLoader
                 ClampInt(dto.RemoteHotkey?.PreDelayMs, defaults.RemoteHotkey.PreDelayMs,
                          0, 5000, "remoteHotkey.preDelayMs", warnings),
                 ClampInt(dto.RemoteHotkey?.PostDelayMs, defaults.RemoteHotkey.PostDelayMs,
-                         0, 5000, "remoteHotkey.postDelayMs", warnings)),
+                         0, 5000, "remoteHotkey.postDelayMs", warnings),
+                ClampInt(dto.RemoteHotkey?.PostReleaseDelayMs, defaults.RemoteHotkey.PostReleaseDelayMs,
+                         0, 5000, "remoteHotkey.postReleaseDelayMs", warnings)),
             new TextSettings(
                 ClampInt(dto.Text?.MaxChars, defaults.Text.MaxChars,
                          1, 100_000, "text.maxChars", warnings)));
@@ -155,6 +157,7 @@ public static class SettingsLoader
         [JsonPropertyName("mode")] public string? Mode { get; set; }
         [JsonPropertyName("preDelayMs")] public int? PreDelayMs { get; set; }
         [JsonPropertyName("postDelayMs")] public int? PostDelayMs { get; set; }
+        [JsonPropertyName("postReleaseDelayMs")] public int? PostReleaseDelayMs { get; set; }
     }
 
     private sealed class TextDto

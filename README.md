@@ -50,6 +50,10 @@ Hai giá trị hay phải tinh chỉnh:
 
 - `remoteHotkey.preDelayMs` — tăng lên nếu tool bị mất chữ đầu câu
 - `remoteHotkey.postDelayMs` — tăng lên nếu tool bị mất chữ cuối câu
+- `remoteHotkey.postReleaseDelayMs` — khoảng lắng sau khi bạn thả phím tắt, trước khi gửi phím ra
+  ngoài (mặc định 400). Tăng lên nếu tool không nhận lần gửi đầu: nhiều công cụ bỏ qua trigger
+  đến quá gần sự kiện bàn phím trước đó. So chiếu bằng menu "Kiểm tra phím tắt" — menu chạy được
+  mà phím tắt không chạy thì đây là núm cần tăng
 
 ## Phát triển
 

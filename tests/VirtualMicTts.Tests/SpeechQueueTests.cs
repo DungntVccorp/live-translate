@@ -112,7 +112,8 @@ public class SpeechQueueTests
         await h.Queue.TriggerAsync();
 
         Assert.Equal(
-            new[] { "synthesize", "press", "delay:150", "play", "delay:250", "stop", "press" },
+            new[] { "synthesize", "delay:400", "press", "delay:150", "play", "delay:250",
+                    "stop", "press" },
             h.Log.Entries);
     }
 
@@ -236,20 +237,21 @@ public class SpeechQueueTests
 
         await h.Queue.TriggerAsync();
 
-        // 3 nhịp chờ 20ms xen vào TRƯỚC lần press đầu, không phải sau.
-        Assert.Equal(new[] { 20, 20, 20, 150, 250 }, h.Clock.Delays);
+        // 3 nhịp chờ 20ms rồi khoảng lắng 400ms, tất cả TRƯỚC lần press đầu — không phải sau.
+        Assert.Equal(new[] { 20, 20, 20, 400, 150, 250 }, h.Clock.Delays);
         var entries = h.Log.Entries;
-        Assert.Equal("delay:20", entries[entries.IndexOf("press") - 1]);
+        Assert.Equal("delay:400", entries[entries.IndexOf("press") - 1]);
     }
 
     [Fact]
-    public async Task TriggerAsync_KhongGiuPhimTat_KhongChoThem()
+    public async Task TriggerAsync_KhongGiuPhimTat_KhongChoPhimNhungVanLang()
     {
         var h = Build(modifiers: new FakeModifierKeyProbe(heldForCalls: 0));
 
         await h.Queue.TriggerAsync();
 
-        Assert.Equal(new[] { 150, 250 }, h.Clock.Delays);
+        // Không có nhịp 20ms nào (không phải chờ thả phím), nhưng khoảng lắng vẫn áp dụng.
+        Assert.Equal(new[] { 400, 150, 250 }, h.Clock.Delays);
     }
 
     [Fact]
@@ -343,7 +345,7 @@ public class SpeechQueueTests
 
         await h.Queue.TriggerAsync();
 
-        Assert.Equal(new[] { 150, 250 }, h.Clock.Delays);
+        Assert.Equal(new[] { 400, 150, 250 }, h.Clock.Delays);
     }
 
     // ---- Test 9: tắt gửi phím tắt ---------------------------------------------
@@ -443,7 +445,7 @@ public class SpeechQueueTests
 
         await h.Queue.TestRemoteHotkeyAsync(5000);
 
-        Assert.Equal(new[] { "press", "delay:5000", "press" }, h.Log.Entries);
+        Assert.Equal(new[] { "delay:400", "press", "delay:5000", "press" }, h.Log.Entries);
         Assert.All(h.Sender.Pressed,
             combo => Assert.Equal(new KeyCombo(KeyModifiers.None, VirtualKey.RightAlt), combo));
     }
@@ -488,7 +490,19 @@ public class SpeechQueueTests
 
         await h.Queue.TestRemoteHotkeyAsync(5000);
 
-        Assert.Equal(new[] { 20, 20, 5000 }, h.Clock.Delays);
+        Assert.Equal(new[] { 20, 20, 400, 5000 }, h.Clock.Delays);
+    }
+
+    [Fact]
+    public async Task TestRemoteHotkeyAsync_ApDungCungKhoangLangVoiDuongDocThat()
+    {
+        // Menu test là bản so chiếu để chẩn đoán: nếu nó lắng khác đường đọc thật thì so sánh
+        // hai đường không còn ý nghĩa gì.
+        var h = Build();
+
+        await h.Queue.TestRemoteHotkeyAsync(5000);
+
+        Assert.Equal(400, h.Clock.Delays[0]);
     }
 
     // ---- EmergencyRelease (dùng bởi ProcessExit hook, BB-1) -----------------

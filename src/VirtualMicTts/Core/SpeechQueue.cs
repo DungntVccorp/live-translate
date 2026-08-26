@@ -134,7 +134,7 @@ public sealed class SpeechQueue
                     // Ctrl+Alt+<phím> chứ không phải <phím> trơn và sẽ không khớp phím tắt của nó.
                     // Hotkey fire ngay lúc key-down, còn tổng hợp giọng câu ngắn chỉ mất ~100ms,
                     // nên lần gửi đầu gần như luôn rơi vào lúc tay còn đang giữ phím.
-                    await WaitForModifiersReleasedAsync(cts.Token).ConfigureAwait(true);
+                    await WaitForKeyboardSettledAsync(settings, cts.Token).ConfigureAwait(true);
 
                     // Ghi _keyHeldDown TRƯỚC khi gửi phím: Press() bắn sự kiện Blocked đồng bộ,
                     // nếu subscriber ném thì cờ phải đã được đặt để còn có cơ hội giải phóng sau.
@@ -213,7 +213,7 @@ public sealed class SpeechQueue
         try
         {
             SetState(SpeechState.Speaking);
-            await WaitForModifiersReleasedAsync(cts.Token).ConfigureAwait(true);
+            await WaitForKeyboardSettledAsync(settings, cts.Token).ConfigureAwait(true);
 
             try
             {
@@ -281,7 +281,7 @@ public sealed class SpeechQueue
     /// không khớp vẫn tốt hơn là không đọc gì cả, và một phím kẹt cứng (hoặc người dùng cố ý
     /// giữ Shift) không được phép treo vĩnh viễn một lần đọc.
     /// </summary>
-    private async Task WaitForModifiersReleasedAsync(CancellationToken ct)
+    private async Task WaitForKeyboardSettledAsync(AppSettings settings, CancellationToken ct)
     {
         _waitingForRelease = true;
         try
@@ -291,6 +291,16 @@ public sealed class SpeechQueue
             {
                 await _clock.DelayAsync(KeyReleasePollMs, ct).ConfigureAwait(true);
                 waited += KeyReleasePollMs;
+            }
+
+            // Lắng thêm sau khi phím đã thả. Thả phím xong chưa đủ: công cụ đích thường bỏ qua
+            // trigger đến quá gần sự kiện bàn phím trước đó (debounce chống fire hai lần), và
+            // phím synthetic đi ra chỉ vài ms sau cú key-up vật lý rơi đúng vào cửa sổ đó.
+            // Vẫn nằm trong _waitingForRelease để auto-repeat của phím tắt không hủy phiên.
+            if (settings.RemoteHotkey.PostReleaseDelayMs > 0)
+            {
+                await _clock.DelayAsync(settings.RemoteHotkey.PostReleaseDelayMs, ct)
+                            .ConfigureAwait(true);
             }
         }
         finally
