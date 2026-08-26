@@ -184,6 +184,73 @@ public sealed class SpeechQueue
     }
 
     /// <summary>
+    /// Gửi phím tắt ra ngoài đúng hai lần, cách nhau <paramref name="holdMs"/>, KHÔNG đọc gì cả.
+    /// Mục đích chẩn đoán: tách riêng đường gửi phím khỏi pipeline TTS. Vì được gọi từ click menu
+    /// nên lúc gửi không có modifier nào bị giữ — nếu test này chạy đúng mà bấm phím tắt lại
+    /// không, thì vấn đề nằm ở trạng thái phím lúc bấm; nếu test này cũng không chạy, thì
+    /// SendInput không tới được ứng dụng đích và phải tìm hướng khác.
+    /// </summary>
+    /// <remarks>
+    /// Cố ý đi qua đúng _cts/_keyHeldDown/finally của đường đọc thật: nhờ vậy phanh khẩn cấp,
+    /// EmergencyRelease và bất biến BB-1 áp dụng y nguyên, không phải dựng đường gửi phím thứ hai.
+    /// </remarks>
+    public async Task TestRemoteHotkeyAsync(int holdMs)
+    {
+        if (_cts is not null) return;
+
+        var settings = _settings();
+        if (!settings.RemoteHotkey.Enabled)
+        {
+            _notifier.Notify(NotifyLevel.Warning,
+                "Đang tắt \"Gửi phím tắt ra ngoài\" nên không có gì để kiểm tra. " +
+                "Hãy tick lại mục đó rồi thử lần nữa.");
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+
+        try
+        {
+            SetState(SpeechState.Speaking);
+            await WaitForModifiersReleasedAsync(cts.Token).ConfigureAwait(true);
+
+            try
+            {
+                _keyHeldDown = settings.RemoteHotkey.Keys;
+                _sender.Press(settings.RemoteHotkey.Keys);
+
+                // Chỉ một balloon: Windows chặn các balloon liên tiếp trong vài giây, nên báo
+                // một lần rồi để màu icon làm tín hiệu (đỏ = tool đáng lẽ đang BẬT).
+                _notifier.Notify(NotifyLevel.Info,
+                    $"Đã gửi '{settings.RemoteHotkey.Keys}' lần 1. Icon đỏ trong " +
+                    $"{holdMs / 1000} giây — trong lúc đó tool lắng nghe phải đang BẬT. " +
+                    "Hết thời gian sẽ gửi lần 2 để tắt.");
+
+                await _clock.DelayAsync(holdMs, cts.Token).ConfigureAwait(true);
+            }
+            finally
+            {
+                ReleaseHeldKey();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            _notifier.Notify(NotifyLevel.Info, "Đã dừng kiểm tra phím tắt.");
+        }
+        catch (Exception ex)
+        {
+            _notifier.Notify(NotifyLevel.Error, $"Lỗi khi kiểm tra phím tắt: {ex.Message}");
+        }
+        finally
+        {
+            _cts = null;
+            cts.Dispose();
+            SetState(SpeechState.Idle);
+        }
+    }
+
+    /// <summary>
     /// Gọi từ hook ProcessExit. Nếu tool đang bật thì gửi phím tắt lần cuối (BB-1).
     /// Chạy đồng bộ vì lúc thoát không còn cơ hội await. Có thể chạy trên thread khác với
     /// message loop (ProcessExit không đảm bảo thread), nên phần thân đua với TriggerAsync.

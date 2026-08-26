@@ -17,11 +17,13 @@ public sealed class TrayApp : IUserNotifier, IDisposable
     private readonly ToolStripMenuItem _rateMenu;
     private readonly ToolStripMenuItem _monitorItem;
     private readonly ToolStripMenuItem _remoteItem;
+    private readonly ToolStripMenuItem _testHotkeyItem;
 
     private readonly ITtsEngine _tts;
     private readonly Func<AppSettings> _getSettings;
     private readonly Action<AppSettings> _setSettings;
     private readonly Action _reload;
+    private readonly Func<Task> _testRemoteHotkey;
     private readonly string _settingsPath;
 
     private readonly Icon _idleIcon;
@@ -29,12 +31,13 @@ public sealed class TrayApp : IUserNotifier, IDisposable
     private readonly Icon _warningIcon;
 
     public TrayApp(ITtsEngine tts, Func<AppSettings> getSettings, Action<AppSettings> setSettings,
-                   Action reload, string settingsPath)
+                   Action reload, Func<Task> testRemoteHotkey, string settingsPath)
     {
         _tts = tts;
         _getSettings = getSettings;
         _setSettings = setSettings;
         _reload = reload;
+        _testRemoteHotkey = testRemoteHotkey;
         _settingsPath = settingsPath;
 
         _idleIcon = CreateDotIcon(Color.FromArgb(0x3C, 0xB3, 0x71));
@@ -74,6 +77,20 @@ public sealed class TrayApp : IUserNotifier, IDisposable
         var reloadItem = new ToolStripMenuItem("Tải lại cấu hình");
         reloadItem.Click += (_, _) => _reload();
 
+        _testHotkeyItem = new ToolStripMenuItem("Kiểm tra phím tắt (bật, chờ 5s, tắt)");
+        _testHotkeyItem.Click += async (_, _) =>
+        {
+            // async void của event handler: ném ra ngoài sẽ sập tiến trình, nên phải tự bắt.
+            try
+            {
+                await _testRemoteHotkey();
+            }
+            catch (Exception ex)
+            {
+                Notify(NotifyLevel.Error, $"Lỗi khi kiểm tra phím tắt: {ex.Message}");
+            }
+        };
+
         var exitItem = new ToolStripMenuItem("Thoát");
         exitItem.Click += (_, _) => Application.Exit();
 
@@ -90,6 +107,7 @@ public sealed class TrayApp : IUserNotifier, IDisposable
             new ToolStripSeparator(),
             openSettings,
             reloadItem,
+            _testHotkeyItem,
             exitItem,
         });
 
@@ -122,6 +140,9 @@ public sealed class TrayApp : IUserNotifier, IDisposable
             // sẽ dùng giá trị mới.
             _voiceMenu.Enabled = false;
             _rateMenu.Enabled = false;
+
+            // Cùng lý do: một phiên đang chiếm _cts, bấm test lúc này chỉ bị bỏ qua im lặng.
+            _testHotkeyItem.Enabled = false;
         }
         else
         {
@@ -131,6 +152,7 @@ public sealed class TrayApp : IUserNotifier, IDisposable
 
             _voiceMenu.Enabled = true;
             _rateMenu.Enabled = true;
+            _testHotkeyItem.Enabled = true;
         }
     }
 

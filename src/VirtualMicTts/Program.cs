@@ -8,6 +8,9 @@ namespace VirtualMicTts;
 
 internal static class Program
 {
+    /// <summary>Khoảng "tool đang bật" trong lần kiểm tra phím tắt từ tray menu.</summary>
+    private const int TestHotkeyHoldMs = 5000;
+
     [STAThread]
     private static void Main()
     {
@@ -58,6 +61,7 @@ internal static class Program
             getSettings: () => settings,
             setSettings: updated => settings = updated,
             reload: () => ReloadSettings(settingsPath, ref settings, tts, hotkeys, queue, tray),
+            testRemoteHotkey: () => queue.TestRemoteHotkeyAsync(TestHotkeyHoldMs),
             settingsPath);
 
         try

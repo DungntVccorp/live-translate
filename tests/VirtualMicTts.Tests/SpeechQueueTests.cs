@@ -434,6 +434,63 @@ public class SpeechQueueTests
             m => m.Level == NotifyLevel.Warning && m.Message.Contains("cắt"));
     }
 
+    // ---- Kiểm tra phím tắt từ tray menu (chẩn đoán) --------------------------
+
+    [Fact]
+    public async Task TestRemoteHotkeyAsync_GuiDungHaiLanVaGiuDungThoiGian()
+    {
+        var h = Build();
+
+        await h.Queue.TestRemoteHotkeyAsync(5000);
+
+        Assert.Equal(new[] { "press", "delay:5000", "press" }, h.Log.Entries);
+        Assert.All(h.Sender.Pressed,
+            combo => Assert.Equal(new KeyCombo(KeyModifiers.None, VirtualKey.RightAlt), combo));
+    }
+
+    [Fact]
+    public async Task TestRemoteHotkeyAsync_KhongTongHopKhongPhat()
+    {
+        var h = Build();
+
+        await h.Queue.TestRemoteHotkeyAsync(5000);
+
+        Assert.DoesNotContain("synthesize", h.Log.Entries);
+        Assert.DoesNotContain("play", h.Log.Entries);
+        Assert.Equal(0, h.Clipboard.ReadCount);
+    }
+
+    [Fact]
+    public async Task TestRemoteHotkeyAsync_RemoteHotkeyTat_KhongGuiVaCanhBao()
+    {
+        var h = Build(remoteEnabled: false);
+
+        await h.Queue.TestRemoteHotkeyAsync(5000);
+
+        Assert.Empty(h.Sender.Pressed);
+        Assert.Contains(h.Notifier.Messages, m => m.Level == NotifyLevel.Warning);
+    }
+
+    [Fact]
+    public async Task TestRemoteHotkeyAsync_TroVeIdleSauKhiXong()
+    {
+        var h = Build();
+
+        await h.Queue.TestRemoteHotkeyAsync(5000);
+
+        Assert.Equal(SpeechState.Idle, h.Queue.State);
+    }
+
+    [Fact]
+    public async Task TestRemoteHotkeyAsync_ChoThaPhimTruocKhiGuiLanDau()
+    {
+        var h = Build(modifiers: new FakeModifierKeyProbe(heldForCalls: 2));
+
+        await h.Queue.TestRemoteHotkeyAsync(5000);
+
+        Assert.Equal(new[] { 20, 20, 5000 }, h.Clock.Delays);
+    }
+
     // ---- EmergencyRelease (dùng bởi ProcessExit hook, BB-1) -----------------
 
     [Fact]
