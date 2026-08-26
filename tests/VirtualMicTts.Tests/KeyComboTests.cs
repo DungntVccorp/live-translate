@@ -48,6 +48,18 @@ public class KeyComboTests
     }
 
     [Theory]
+    [InlineData("Insert")]
+    [InlineData("insert")]
+    [InlineData("INS")]
+    [InlineData("Ins")]
+    public void Parse_PhimInsert_VoiCaDangTen(string text)
+    {
+        Assert.True(KeyCombo.TryParse(text, out var combo, out _));
+        Assert.Equal(VirtualKey.Insert, combo!.Key);
+        Assert.Equal(KeyModifiers.None, combo.Modifiers);
+    }
+
+    [Theory]
     [InlineData("", "rỗng")]
     [InlineData("   ", "rỗng")]
     [InlineData("Ctrl", "Thiếu phím chính")]
@@ -71,6 +83,7 @@ public class KeyComboTests
     [InlineData("Ctrl+Alt+S")]
     [InlineData("RAlt")]
     [InlineData("Ctrl+Shift+F12")]
+    [InlineData("Insert")]
     public void ToString_KhopVoiChuoiDaParse(string text)
     {
         Assert.True(KeyCombo.TryParse(text, out var combo, out _));

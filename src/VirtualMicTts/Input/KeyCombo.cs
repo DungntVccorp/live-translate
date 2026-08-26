@@ -15,6 +15,7 @@ public enum VirtualKey
 {
     None = 0,
     Space = 0x20,
+    Insert = 0x2D,
     D0 = 0x30, D1, D2, D3, D4, D5, D6, D7, D8, D9,
     A = 0x41, B, C, D, E, F, G, H, I, J, K, L, M,
     N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
@@ -115,6 +116,8 @@ public sealed record KeyCombo(KeyModifiers Modifiers, VirtualKey Key)
             ["ralt"] = VirtualKey.RightAlt,
             ["lalt"] = VirtualKey.LeftAlt,
             ["space"] = VirtualKey.Space,
+            ["insert"] = VirtualKey.Insert,
+            ["ins"] = VirtualKey.Insert,
         };
         for (var c = 'A'; c <= 'Z'; c++) names[c.ToString()] = (VirtualKey)c;
         for (var d = 0; d <= 9; d++) names[d.ToString()] = (VirtualKey)('0' + d);
@@ -129,6 +132,7 @@ public sealed record KeyCombo(KeyModifiers Modifiers, VirtualKey Key)
             [VirtualKey.RightAlt] = "RAlt",
             [VirtualKey.LeftAlt] = "LAlt",
             [VirtualKey.Space] = "Space",
+            [VirtualKey.Insert] = "Insert",
         };
         for (var c = 'A'; c <= 'Z'; c++) labels[(VirtualKey)c] = c.ToString();
         for (var d = 0; d <= 9; d++) labels[(VirtualKey)('0' + d)] = d.ToString();
