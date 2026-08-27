@@ -24,7 +24,8 @@ public static class SettingsFile
         "keys": "RAlt",
         "mode": "toggle",
         "preDelayMs": 150,
-        "postDelayMs": 250
+        "postDelayMs": 250,
+        "postReleaseDelayMs": 400
       },
 
       "text": { "maxChars": 2000 }
