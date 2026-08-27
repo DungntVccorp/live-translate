@@ -42,6 +42,22 @@ thêm về sau chứ không đi kèm ảnh gốc Windows. Trong OneCore chúng c
 Đây là thí nghiệm tự nhiên sẵn có trên máy, và nó cho biết chắc chắn điều gì sẽ xảy ra với
 `vi-VN`: gói TTS cài thêm **chỉ đăng ký vào OneCore**, và `System.Speech` không thấy chúng.
 
+### Xác nhận sau khi cài gói vi-VN (2026-08-27)
+
+Dự đoán trên đã được kiểm chứng trực tiếp bằng script spike:
+
+- `Add-WindowsCapability -Online -Name "Language.TextToSpeech~~~vi-VN~0.0.1.0"` thành công.
+  Sinh ra token `MSTTS_V110_viVN_An`, `Name` = `Microsoft An`, LCID `42A`.
+- **WinRT `SpeechSynthesizer.AllVoices` thấy 31 giọng, gồm `vi-VN Microsoft An`.**
+  `System.Speech` vẫn chỉ thấy 12. Đúng như dự đoán — chỉ WinRT dùng được giọng này.
+- WinRT trả WAV **16 bit PCM 16000 Hz mono** (9,8 giây cho câu mẫu 137 ký tự).
+- Mix format thật của `CABLE Input (VB-Audio Virtual Cable)`: **48000 Hz stereo 32-bit float**.
+  Chuỗi resample 16 kHz mono → 48 kHz stereo float chạy thông qua `MediaFoundationResampler`.
+- TFM `net8.0-windows10.0.19041.0` + WinRT + NAudio 2.2.1 biên dịch không cảnh báo, không xung đột.
+
+Tức là toàn bộ phần kỹ thuật của mục 3.1 đã được chứng minh trước khi viết code sản phẩm.
+Phần còn chưa biết là mục 9 — chất lượng phiên âm của Typeless.
+
 ## 3. Quyết định kiến trúc
 
 ### 3.1 WinRT `Windows.Media.SpeechSynthesis` thay cho `System.Speech`
@@ -179,8 +195,9 @@ dùng thì lọc theo ngôn ngữ là việc của lần sau, không đưa vào 
 - `voiceByLanguage` thiếu khoá nào thì ngôn ngữ đó lùi về `voice`.
 - `vietnameseThreshold` kẹp `0.0..1.0`, mặc định `0.05`.
 - `voice` giữ nguyên ý nghĩa cũ: giọng dùng khi `autoVoice` tắt, và là đường lùi chung.
-- Tên giọng vi-VN thật sẽ biết sau khi cài gói; giá trị trong ví dụ trên là dự kiến, phải
-  xác nhận bằng `GetVoices()` rồi ghi đúng vào `DefaultJson`.
+- Tên giọng vi-VN **đã xác nhận bằng đo thực** ngày 2026-08-27 sau khi cài gói:
+  token `MSTTS_V110_viVN_An`, `DisplayName` = `Microsoft An`, `Language` = `vi-VN`.
+  Ghi đúng chuỗi `Microsoft An` vào `DefaultJson`.
 
 ## 7. Bất biến an toàn
 

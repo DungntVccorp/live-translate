@@ -60,7 +60,7 @@ public sealed class AudioRouter : IAudioRouter
     {
         // Tách chuỗi dispose ra biến riêng thay vì một biểu thức duy nhất: phải dispose
         // MemoryStream, RawSourceWaveStream, và resampler (nếu adapter tạo mới). Production
-        // luôn cần resample vì SAPI ra 16 kHz mono còn CABLE Input chạy 44,1 kHz stereo, nên
+        // luôn cần resample vì engine ra 16 kHz mono còn CABLE Input chạy 48 kHz stereo float, nên
         // đường này chạy mỗi lần bấm hotkey — rò rỉ tích lũy. VolumeWaveProvider16 không
         // implement IDisposable trong NAudio nên không cần dispose.
         var ms = new MemoryStream(pcm, writable: false);
