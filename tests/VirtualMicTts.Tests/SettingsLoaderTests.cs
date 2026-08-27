@@ -202,4 +202,95 @@ public class SettingsLoaderTests
             if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
         }
     }
+
+    // ---- Tự chọn giọng theo ngôn ngữ -------------------------------------
+
+    [Fact]
+    public void Load_MacDinh_AutoVoiceBat()
+    {
+        var result = SettingsLoader.Load(null);
+
+        Assert.True(result.Settings.Tts.AutoVoice);
+    }
+
+    [Fact]
+    public void Load_MacDinh_CoGiongChoCaViVaEn()
+    {
+        var result = SettingsLoader.Load(null);
+
+        Assert.Equal("Microsoft An", result.Settings.Tts.VoiceVi);
+        Assert.Equal("Microsoft Zira Desktop", result.Settings.Tts.VoiceEn);
+    }
+
+    [Fact]
+    public void Load_MacDinh_NguongLa005()
+    {
+        var result = SettingsLoader.Load(null);
+
+        Assert.Equal(0.05, result.Settings.Tts.VietnameseThreshold, 6);
+    }
+
+    // Không thêm test riêng cho DefaultJson: test `DefaultJson_ParseRaDungGiaTriMacDinh` đã có
+    // (dòng ~158) so nguyên khối `Assert.Equal(AppSettings.Defaults, result.Settings)`, và nhờ
+    // VoiceVi/VoiceEn là string nên nó tự phủ luôn bốn trường mới. Đó chính là lý do chọn hai
+    // string thay vì từ điển — nếu test cũ đó đỏ sau Step 3, kiểu đã chọn sai.
+
+    [Fact]
+    public void Load_AutoVoiceTat_DocDungGiaTri()
+    {
+        var result = SettingsLoader.Load("""{ "tts": { "autoVoice": false } }""");
+
+        Assert.False(result.Settings.Tts.AutoVoice);
+    }
+
+    [Fact]
+    public void Load_GhiDeGiongChoMotNgonNgu_GiuNguyenNgonNguConLai()
+    {
+        var result = SettingsLoader.Load(
+            """{ "tts": { "voiceByLanguage": { "vi": "Giong Viet Khac" } } }""");
+
+        Assert.Equal("Giong Viet Khac", result.Settings.Tts.VoiceVi);
+        // Khoá thiếu phải lùi về mặc định, không bị mất.
+        Assert.Equal("Microsoft Zira Desktop", result.Settings.Tts.VoiceEn);
+    }
+
+    [Fact]
+    public void Load_GiongDeTrong_LuiVeMacDinh_KhongThanhChuoiRong()
+    {
+        // Chuỗi rỗng sẽ làm engine không tra được giọng nào và lùi âm thầm. Coi như không ghi.
+        var result = SettingsLoader.Load(
+            """{ "tts": { "voiceByLanguage": { "vi": "  " } } }""");
+
+        Assert.Equal("Microsoft An", result.Settings.Tts.VoiceVi);
+    }
+
+    [Fact]
+    public void Load_KhongCoKhoiVoiceByLanguage_DungCaHaiMacDinh()
+    {
+        var result = SettingsLoader.Load("""{ "tts": { "rate": 3 } }""");
+
+        Assert.Equal("Microsoft An", result.Settings.Tts.VoiceVi);
+        Assert.Equal("Microsoft Zira Desktop", result.Settings.Tts.VoiceEn);
+    }
+
+    [Theory]
+    [InlineData(-0.5, 0.0)]
+    [InlineData(1.5, 1.0)]
+    public void Load_NguongNgoaiDai_BiKepVaCanhBao(double given, double expected)
+    {
+        var result = SettingsLoader.Load(
+            $$"""{ "tts": { "vietnameseThreshold": {{given.ToString(System.Globalization.CultureInfo.InvariantCulture)}} } }""");
+
+        Assert.Equal(expected, result.Settings.Tts.VietnameseThreshold, 6);
+        Assert.Contains(result.Warnings, w => w.Contains("vietnameseThreshold"));
+    }
+
+    [Fact]
+    public void Load_NguongTrongDai_KhongCanhBao()
+    {
+        var result = SettingsLoader.Load("""{ "tts": { "vietnameseThreshold": 0.2 } }""");
+
+        Assert.Equal(0.2, result.Settings.Tts.VietnameseThreshold, 6);
+        Assert.DoesNotContain(result.Warnings, w => w.Contains("vietnameseThreshold"));
+    }
 }

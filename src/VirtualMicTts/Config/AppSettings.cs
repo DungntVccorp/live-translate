@@ -6,7 +6,26 @@ public sealed record MonitorSettings(bool Enabled, string DeviceMatch, float Vol
 
 public sealed record OutputSettings(string DeviceMatch, MonitorSettings Monitor);
 
-public sealed record TtsSettings(string Voice, int Rate, int Volume);
+/// <param name="Voice">Giọng dùng khi <paramref name="AutoVoice"/> tắt, và là đường lùi chung.</param>
+/// <param name="AutoVoice">Bật thì chọn giọng theo ngôn ngữ chủ đạo của từng đoạn text.</param>
+/// <param name="VoiceVi">Giọng đọc tiếng Việt. JSON: <c>tts.voiceByLanguage.vi</c>.</param>
+/// <param name="VoiceEn">Giọng đọc tiếng Anh. JSON: <c>tts.voiceByLanguage.en</c>.</param>
+/// <param name="VietnameseThreshold">Tỷ lệ chữ cái có dấu tiếng Việt để coi là tiếng Việt.</param>
+/// <remarks>
+/// Hai trường string chứ không phải một từ điển, dù JSON vẫn là object có khoá. Vì
+/// <see cref="AppSettings"/> là record và record so sánh <c>IReadOnlyDictionary</c> bằng THAM
+/// CHIẾU — mỗi lần <c>Load</c> dựng từ điển mới thì mọi test so sánh nguyên khối
+/// <c>Assert.Equal(AppSettings.Defaults, ...)</c> sẽ đỏ. Và từ điển ở đây là tính tổng quát giả:
+/// <c>LanguageDetector</c> chỉ trả về được "vi" hoặc "en", nên không có khoá thứ ba nào tra tới.
+/// </remarks>
+public sealed record TtsSettings(
+    string Voice,
+    int Rate,
+    int Volume,
+    bool AutoVoice,
+    string VoiceVi,
+    string VoiceEn,
+    double VietnameseThreshold);
 
 /// <summary>Chỉ hỗ trợ chế độ toggle: gửi phím một lần trước khi phát, một lần sau khi phát.</summary>
 /// <param name="PostReleaseDelayMs">
@@ -31,7 +50,11 @@ public sealed record AppSettings(
     public static AppSettings Defaults { get; } = new(
         new KeyCombo(KeyModifiers.Ctrl | KeyModifiers.Alt, VirtualKey.S),
         new OutputSettings("CABLE Input", new MonitorSettings(false, "", 0.6f)),
-        new TtsSettings("Microsoft Zira Desktop", 0, 100),
+        new TtsSettings("Microsoft Zira Desktop", 0, 100,
+                        AutoVoice: true,
+                        VoiceVi: "Microsoft An",
+                        VoiceEn: "Microsoft Zira Desktop",
+                        VietnameseThreshold: 0.05),
         new RemoteHotkeySettings(true, new KeyCombo(KeyModifiers.None, VirtualKey.RightAlt),
                                  150, 250, 400),
         new TextSettings(2000));

@@ -15,6 +15,12 @@ public static class SettingsFile
 
       "tts": {
         "voice": "Microsoft Zira Desktop",
+        "autoVoice": true,
+        "voiceByLanguage": {
+          "vi": "Microsoft An",
+          "en": "Microsoft Zira Desktop"
+        },
+        "vietnameseThreshold": 0.05,
         "rate": 0,
         "volume": 100
       },

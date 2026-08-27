@@ -69,7 +69,12 @@ public static class SettingsLoader
             new TtsSettings(
                 dto.Tts?.Voice ?? defaults.Tts.Voice,
                 ClampInt(dto.Tts?.Rate, defaults.Tts.Rate, -10, 10, "tts.rate", warnings),
-                ClampInt(dto.Tts?.Volume, defaults.Tts.Volume, 0, 100, "tts.volume", warnings)),
+                ClampInt(dto.Tts?.Volume, defaults.Tts.Volume, 0, 100, "tts.volume", warnings),
+                dto.Tts?.AutoVoice ?? defaults.Tts.AutoVoice,
+                NonBlank(dto.Tts?.VoiceByLanguage?.Vi, defaults.Tts.VoiceVi),
+                NonBlank(dto.Tts?.VoiceByLanguage?.En, defaults.Tts.VoiceEn),
+                ClampDouble(dto.Tts?.VietnameseThreshold, defaults.Tts.VietnameseThreshold,
+                            0.0, 1.0, "tts.vietnameseThreshold", warnings)),
             new RemoteHotkeySettings(
                 dto.RemoteHotkey?.Enabled ?? defaults.RemoteHotkey.Enabled,
                 remoteKeys,
@@ -121,6 +126,23 @@ public static class SettingsLoader
         return clamped;
     }
 
+    private static double ClampDouble(double? value, double fallback, double min, double max,
+                                      string name, List<string> warnings)
+    {
+        if (value is null) return fallback;
+        if (value.Value >= min && value.Value <= max) return value.Value;
+        var clamped = Math.Clamp(value.Value, min, max);
+        warnings.Add($"{name}={value.Value} ngoài khoảng {min}..{max} — kẹp về {clamped}.");
+        return clamped;
+    }
+
+    /// <summary>
+    /// Trả về giá trị người dùng ghi, hoặc mặc định nếu họ để trống. Chuỗi rỗng/trắng coi như
+    /// không ghi: nếu nhận nguyên, engine sẽ không tra được giọng nào và lùi âm thầm.
+    /// </summary>
+    private static string NonBlank(string? given, string fallback) =>
+        string.IsNullOrWhiteSpace(given) ? fallback : given;
+
     private sealed class Dto
     {
         [JsonPropertyName("triggerHotkey")] public string? TriggerHotkey { get; set; }
@@ -148,6 +170,15 @@ public static class SettingsLoader
         [JsonPropertyName("voice")] public string? Voice { get; set; }
         [JsonPropertyName("rate")] public int? Rate { get; set; }
         [JsonPropertyName("volume")] public int? Volume { get; set; }
+        [JsonPropertyName("autoVoice")] public bool? AutoVoice { get; set; }
+        [JsonPropertyName("voiceByLanguage")] public VoiceByLanguageDto? VoiceByLanguage { get; set; }
+        [JsonPropertyName("vietnameseThreshold")] public double? VietnameseThreshold { get; set; }
+    }
+
+    private sealed class VoiceByLanguageDto
+    {
+        [JsonPropertyName("vi")] public string? Vi { get; set; }
+        [JsonPropertyName("en")] public string? En { get; set; }
     }
 
     private sealed class RemoteDto
