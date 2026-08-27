@@ -1133,6 +1133,7 @@ xanh khong sua gi -- do la phep thu cho quyet dinh kieu o tren."
 - Modify: `src/VirtualMicTts/Tts/ITtsEngine.cs` (thêm một thành viên)
 - Modify: `src/VirtualMicTts/Tts/WinRtTtsEngine.cs` (hiện thực)
 - Modify: `tests/VirtualMicTts.Tests/Fakes/SpeechQueueFakes.cs` (`FakeTtsEngine` phải có thành viên mới)
+- Modify: `src/VirtualMicTts/Tts/SapiTtsEngine.cs` (no-op tạm, Task 7 xoá cả file)
 - Test: `tests/VirtualMicTts.Tests/WinRtTtsEngineTests.cs` (thêm vào file đã có)
 
 **Interfaces:**
@@ -1382,6 +1383,29 @@ Và thêm phương thức riêng:
         LastUsedVoiceName = SelectedVoice?.Name;
     }
 ```
+
+- [ ] **Step 3b-bis: Thêm no-op vào `SapiTtsEngine`**
+
+`ITtsEngine` có **ba** hiện thực, không phải hai: `WinRtTtsEngine`, `FakeTtsEngine`, và
+`SapiTtsEngine` — cái cuối vẫn còn tồn tại và Task 7 mới xoá. Thêm thành viên vào interface làm
+`SapiTtsEngine` không compile, nên nó cũng phải có. Thêm vào `src/VirtualMicTts/Tts/SapiTtsEngine.cs`
+ngay dưới `SetVolume` (dòng 41):
+
+```csharp
+    /// <summary>
+    /// Không làm gì: engine này sắp bị xoá (Task 7) và chưa bao giờ dùng được giọng tiếng Việt,
+    /// nên tự chọn giọng ở đây là vô nghĩa. Chỉ tồn tại để interface đủ thành viên.
+    /// </summary>
+    public void ConfigureAutoVoice(bool enabled,
+                                   string voiceVi, string voiceEn,
+                                   double vietnameseThreshold)
+    {
+    }
+```
+
+Ba dòng bỏ đi này biến mất cùng cả file ở Task 7. Đó là cái giá rẻ hơn so với việc dồn phần xoá
+của Task 7 lên sớm — muốn xoá `SapiTtsEngine` thì phải sửa `Program.cs` cùng lúc, và như vậy hai
+task nhập thành một khối lớn hơn mức cần.
 
 - [ ] **Step 3c: Cập nhật `FakeTtsEngine`**
 
