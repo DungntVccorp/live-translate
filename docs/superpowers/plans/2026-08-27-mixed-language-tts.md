@@ -805,7 +805,7 @@ public sealed class WinRtTtsEngine : ITtsEngine
 export PATH="/c/Program Files/dotnet:$PATH" && dotnet test tests/VirtualMicTts.Tests/VirtualMicTts.Tests.csproj --nologo
 ```
 
-Kỳ vọng: PASS. Tổng 146 + 13 = **159 test**.
+Kỳ vọng: PASS. Tổng 146 + 12 = **158 test**.
 
 Nếu `SynthesizeAsync_SauKhiDispose_NemObjectDisposed` thất bại vì ném
 `ObjectDisposedException` từ `_gate` thay vì từ chỗ ta kiểm — vẫn đúng loại exception, test pass.
@@ -833,7 +833,7 @@ Giu semaphore tuan tu hoa: SpeechSynthesizer cua WinRT cung khong thread-safe.
 Chua co tu chon giong -- de sang task sau, de neu engine moi co van de thi
 biet do la van de cua engine chu khong phai cua viec chon giong.
 
-13 test chay WinRT that. Test can giong vi-VN tu bo qua khi may chua cai goi,
+12 test chay WinRT that. Test can giong vi-VN tu bo qua khi may chua cai goi,
 thay vi lam do ca bo test tren may khac."
 ```
 
@@ -1092,7 +1092,7 @@ Trong `src/VirtualMicTts/Config/SettingsFile.cs`, thay khối `"tts"` (dòng 16-
 export PATH="/c/Program Files/dotnet:$PATH" && dotnet test tests/VirtualMicTts.Tests/VirtualMicTts.Tests.csproj --nologo
 ```
 
-Kỳ vọng: PASS. Tổng 159 + 9 = **168 test**.
+Kỳ vọng: PASS. Tổng 158 + 9 = **167 test**.
 
 Hai điều phải kiểm ở bước này, không được bỏ qua:
 - Test cũ `DefaultJson_ParseRaDungGiaTriMacDinh` (dòng ~158) phải **vẫn xanh không sửa gì**. Nó
@@ -1402,7 +1402,7 @@ Trong `tests/VirtualMicTts.Tests/Fakes/SpeechQueueFakes.cs`, thêm vào `FakeTts
 export PATH="/c/Program Files/dotnet:$PATH" && dotnet test tests/VirtualMicTts.Tests/VirtualMicTts.Tests.csproj --nologo
 ```
 
-Kỳ vọng: PASS. Tổng 168 + 6 = **174 test**. `SpeechQueueTests` phải vẫn xanh **không sửa gì** —
+Kỳ vọng: PASS. Tổng 167 + 6 = **173 test**. `SpeechQueueTests` phải vẫn xanh **không sửa gì** —
 đó là bằng chứng `SpeechQueue` không bị đụng tới.
 
 - [ ] **Step 5: Commit**
@@ -1625,7 +1625,7 @@ làm sai lịch sử.
 export PATH="/c/Program Files/dotnet:$PATH" && dotnet test tests/VirtualMicTts.Tests/VirtualMicTts.Tests.csproj --nologo
 ```
 
-Kỳ vọng: PASS. Tổng 174 − 7 (test của `SapiTtsEngine`) = **167 test**. Đây là lần duy nhất
+Kỳ vọng: PASS. Tổng 173 − 7 (test của `SapiTtsEngine`) = **166 test**. Đây là lần duy nhất
 tổng số test được giảm, và chỉ vì xoá engine cũ.
 
 - [ ] **Step 8: Publish và chạy thật**
@@ -1660,7 +1660,7 @@ Chon tay mot giong trong menu Giong tu bo tick 'Tu chon giong theo ngon ngu' --
 chon tay nghia la muon tay, neu khong nguoi dung chon giong roi thay app van
 doc bang giong khac.
 
-Tong test 174 -> 167 vi xoa 7 test cua SapiTtsEngine. Day la lan duy nhat
+Tong test 173 -> 166 vi xoa 7 test cua SapiTtsEngine. Day la lan duy nhat
 tong so test giam."
 ```
 
@@ -1823,5 +1823,5 @@ Không có mục nào của spec thiếu task.
 - `WinRtTtsEngine.LastUsedVoiceName` — định nghĩa Task 6, chỉ dùng trong test Task 6. Khớp.
 - `TtsVoice(Name, Culture)` — đã có sẵn; Task 4 map từ `VoiceInformation.DisplayName/Language`.
 
-**4. Số test theo từng task:** 122 → 135 (T1) → 135 (T2) → 146 (T3) → 159 (T4) → 169 (T5) →
-174 (T6) → 167 (T7, xoá 7 test engine cũ) → 167 (T8, T9).
+**4. Số test theo từng task:** 122 → 135 (T1) → 135 (T2) → 146 (T3) → 158 (T4) → 167 (T5) →
+173 (T6) → 166 (T7, xoá 7 test engine cũ) → 166 (T8, T9).
