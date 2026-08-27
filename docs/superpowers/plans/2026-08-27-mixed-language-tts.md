@@ -96,7 +96,7 @@ public class LanguageDetectorTests
     [Fact]
     public void Detect_ChiMotChuCoDauGiuaCauAnhDai_VanTraVeVi_NeuVuotNguong()
     {
-        // "ơ" là 1 dấu trên 8 chữ cái = 12,5% > 5%.
+        // "ở" là 1 dấu trên 6 chữ cái = 16,7% > 5%.
         Assert.Equal("vi", LanguageDetector.Detect("mở code", Threshold));
     }
 
@@ -747,7 +747,7 @@ public sealed class WinRtTtsEngine : ITtsEngine
             // extension method mà tuỳ phiên bản CsWinRT có thể không nạp được. Cách này đã
             // được kiểm chứng bằng script spike trước khi viết engine.
             var size = (uint)speech.Size;
-            var reader = new DataReader(speech.GetInputStreamAt(0));
+            using var reader = new DataReader(speech.GetInputStreamAt(0));
             await reader.LoadAsync(size).AsTask(ct).ConfigureAwait(false);
             var wav = new byte[size];
             reader.ReadBytes(wav);
@@ -1136,8 +1136,9 @@ xanh khong sua gi -- do la phep thu cho quyet dinh kieu o tren."
 - Test: `tests/VirtualMicTts.Tests/WinRtTtsEngineTests.cs` (thêm vào file đã có)
 
 **Interfaces:**
-- Consumes: `LanguageDetector.Detect(string?, double) -> string` (Task 1);
-  `TtsSettings.AutoVoice/VoiceVi/VoiceEn/VietnameseThreshold` (Task 5).
+- Consumes: `LanguageDetector.Detect(string?, double) -> string` (Task 1). KHÔNG đọc
+  `AppSettings` — ngưỡng và tên giọng vào qua tham số, để tầng TTS không phụ thuộc tầng cấu hình.
+  (`TtsSettings` là thứ Task 7 đọc rồi truyền vào, không phải Task 6.)
 - Produces: `void ConfigureAutoVoice(bool enabled, string voiceVi, string voiceEn, double vietnameseThreshold)`
   trên `ITtsEngine`. Task 7 gọi nó từ `Program.cs`.
 
