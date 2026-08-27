@@ -96,7 +96,7 @@ public class LanguageDetectorTests
     [Fact]
     public void Detect_ChiMotChuCoDauGiuaCauAnhDai_VanTraVeVi_NeuVuotNguong()
     {
-        // "ở" là 1 dấu trên 6 chữ cái = 16,7% > 5%.
+        // "ở" phân rã thành o + horn + hook = 2 dấu trên 6 chữ cái = 33% > 5%.
         Assert.Equal("vi", LanguageDetector.Detect("mở code", Threshold));
     }
 
@@ -227,7 +227,7 @@ git commit -m "feat: LanguageDetector chon giong theo ty le dau tieng Viet
 Ham thuan dung Normalize(FormD) dem dau to hop U+0300..U+036F cong so lan
 xuat hien d-gach (U+0111/U+0110 la chu rieng, khong phan ra nen phai dem tay).
 
-Nguong thap va bat doi xung theo spec §3.3, khong phai luat da so: giong Viet
+Nguong thap va bat doi xung theo spec muc 3.3, khong phai luat da so: giong Viet
 doc tu Anh thi ASR nghe duoc, giong Anh doc chu Viet thi hong khong cuu duoc.
 
 13 test gom ca duong bien: nguong 0, nguong 1, ty le dung bang nguong (dung
@@ -1110,7 +1110,7 @@ git add src/VirtualMicTts/Config/ tests/VirtualMicTts.Tests/SettingsLoaderTests.
 git commit -m "feat: cau hinh tts.autoVoice, voiceByLanguage, vietnameseThreshold
 
 Luu thanh hai truong string VoiceVi/VoiceEn chu khong phai mot tu dien, du
-hinh dang JSON van la object co khoa vi/en nhu spec §6 ghi. Ly do: AppSettings
+hinh dang JSON van la object co khoa vi/en nhu spec muc 6 ghi. Ly do: AppSettings
 la record va record so sanh IReadOnlyDictionary bang THAM CHIEU, nen moi lan
 Load dung tu dien moi thi 5 test so sanh nguyen khoi Assert.Equal(Defaults,..)
 se do. Cach chua duy nhat ma van giu tu dien la lam yeu 5 test do xuong so
@@ -1718,7 +1718,7 @@ nguong sang 0.9, doi rate) chu khong chi buoc duong hanh phuc -- mot num
 khong lam gi ma van pass checklist la num vo dung.
 
 Ghi ro tieng Viet khong dau bi doc bang giong Anh la GIOI HAN DA BIET theo
-spec §3.3, khong phai loi, de nguoi chay checklist khong bao loi oan."
+spec muc 3.3, khong phai loi, de nguoi chay checklist khong bao loi oan."
 ```
 
 ---
