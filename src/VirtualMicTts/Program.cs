@@ -28,7 +28,7 @@ internal static class Program
 
         var settings = loaded.Settings;
 
-        using var tts = new SapiTtsEngine();
+        using var tts = new WinRtTtsEngine();
         try
         {
             tts.SelectVoice(settings.Tts.Voice);
@@ -41,6 +41,8 @@ internal static class Program
 
         tts.SetRate(settings.Tts.Rate);
         tts.SetVolume(settings.Tts.Volume);
+        tts.ConfigureAutoVoice(settings.Tts.AutoVoice, settings.Tts.VoiceVi, settings.Tts.VoiceEn,
+                               settings.Tts.VietnameseThreshold);
 
         using var catalog = new WasapiDeviceCatalog();
         var router = new AudioRouter(new MediaFoundationWaveFormatAdapter());
@@ -110,12 +112,42 @@ internal static class Program
                     $"'{tts.SelectedVoice?.Name}' thay thế.");
             }
 
-            if (tts.SelectedVoice is { } voice &&
+            // Cảnh báo "không có giọng en" chỉ đúng khi tự chọn giọng đang TẮT. Khi bật, giọng
+            // en chỉ là một trong nhiều giọng và SelectedVoice không phải giọng thực sự dùng,
+            // nên cảnh báo cũ sẽ nổ oan mỗi lần người dùng đặt voice là giọng tiếng Việt.
+            if (!settings.Tts.AutoVoice &&
+                tts.SelectedVoice is { } voice &&
                 !voice.Culture.StartsWith("en", StringComparison.OrdinalIgnoreCase))
             {
                 tray.Notify(NotifyLevel.Warning,
                     $"Máy không có giọng en-US nào. Đang dùng '{voice.Name}' ({voice.Culture}), " +
                     "chất lượng đọc tiếng Anh có thể kém.");
+            }
+
+            // Spec §8: giọng cấu hình cho một ngôn ngữ mà máy không có thì phải nói ra một lần
+            // lúc này, không phải mỗi câu — Windows chặn balloon liên tiếp và người dùng sẽ mất
+            // luôn cảnh báo thật.
+            if (settings.Tts.AutoVoice)
+            {
+                var available = tts.GetVoices();
+                bool Missing(string name) =>
+                    !available.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
+
+                if (Missing(settings.Tts.VoiceVi))
+                {
+                    tray.Notify(NotifyLevel.Warning,
+                        $"Chưa có giọng tiếng Việt '{settings.Tts.VoiceVi}'. Cài bằng lệnh " +
+                        "PowerShell quyền admin: Add-WindowsCapability -Online -Name " +
+                        "\"Language.TextToSpeech~~~vi-VN~0.0.1.0\". Tạm dùng " +
+                        $"'{tts.SelectedVoice?.Name}' thay thế.");
+                }
+
+                if (Missing(settings.Tts.VoiceEn))
+                {
+                    tray.Notify(NotifyLevel.Warning,
+                        $"Chưa có giọng tiếng Anh '{settings.Tts.VoiceEn}' — tạm dùng " +
+                        $"'{tts.SelectedVoice?.Name}' thay thế.");
+                }
             }
 
             // Sửa lỗi review: FindByNameContains trả về một IAudioOutputDevice còn sống (bọc
@@ -165,7 +197,7 @@ internal static class Program
     /// lượng, phím tắt (đăng ký lại nếu đổi HOẶC nếu hiện không có phím tắt nào đang hoạt động,
     /// khôi phục phím cũ nếu phím mới bị ứng dụng khác chiếm), rồi đồng bộ checkbox/tick trên
     /// tray. Không chạy khi đang đọc: SpeechSynthesizer
-    /// không thread-safe và SelectVoice/SetRate không được semaphore của SapiTtsEngine bảo vệ,
+    /// không thread-safe và SelectVoice/SetRate không được semaphore của WinRtTtsEngine bảo vệ,
     /// nên áp dụng lại giọng/tốc độ giữa lúc đang tổng hợp sẽ đụng đúng race mà việc khóa menu
     /// Giọng/Tốc độ lúc đang đọc đã cố tránh.
     /// </summary>
@@ -209,6 +241,8 @@ internal static class Program
 
         tts.SetRate(settings.Tts.Rate);
         tts.SetVolume(settings.Tts.Volume);
+        tts.ConfigureAutoVoice(settings.Tts.AutoVoice, settings.Tts.VoiceVi, settings.Tts.VoiceEn,
+                               settings.Tts.VietnameseThreshold);
 
         if (!string.Equals(tts.SelectedVoice?.Name, settings.Tts.Voice, StringComparison.OrdinalIgnoreCase))
         {

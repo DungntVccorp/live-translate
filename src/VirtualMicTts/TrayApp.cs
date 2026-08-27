@@ -18,6 +18,7 @@ public sealed class TrayApp : IUserNotifier, IDisposable
     private readonly ToolStripMenuItem _monitorItem;
     private readonly ToolStripMenuItem _remoteItem;
     private readonly ToolStripMenuItem _testHotkeyItem;
+    private readonly ToolStripMenuItem _autoVoiceItem;
 
     private readonly ITtsEngine _tts;
     private readonly Func<AppSettings> _getSettings;
@@ -49,6 +50,7 @@ public sealed class TrayApp : IUserNotifier, IDisposable
         _rateMenu = new ToolStripMenuItem("Tốc độ");
         _monitorItem = new ToolStripMenuItem("Nghe lại qua tai nghe") { CheckOnClick = true };
         _remoteItem = new ToolStripMenuItem("Gửi phím tắt ra ngoài") { CheckOnClick = true };
+        _autoVoiceItem = new ToolStripMenuItem("Tự chọn giọng theo ngôn ngữ") { CheckOnClick = true };
 
         _monitorItem.Click += (_, _) =>
         {
@@ -69,6 +71,19 @@ public sealed class TrayApp : IUserNotifier, IDisposable
             {
                 RemoteHotkey = s.RemoteHotkey with { Enabled = _remoteItem.Checked },
             });
+        };
+
+        _autoVoiceItem.Click += (_, _) =>
+        {
+            var s = _getSettings();
+            var updated = s with { Tts = s.Tts with { AutoVoice = _autoVoiceItem.Checked } };
+            _setSettings(updated);
+            // Gọi engine trực tiếp, KHÔNG gọi _reload(): _reload đọc lại settings.json từ đĩa
+            // nên sẽ ném đi đúng thay đổi vừa đặt trong bộ nhớ. Hai checkbox có sẵn
+            // (_monitorItem, _remoteItem) không cần bước này vì SpeechQueue đọc AppSettings
+            // sống mỗi lần; còn engine thì cache nên phải nói lại cho nó.
+            _tts.ConfigureAutoVoice(updated.Tts.AutoVoice, updated.Tts.VoiceVi, updated.Tts.VoiceEn,
+                                    updated.Tts.VietnameseThreshold);
         };
 
         var openSettings = new ToolStripMenuItem("Mở settings.json");
@@ -99,6 +114,7 @@ public sealed class TrayApp : IUserNotifier, IDisposable
         {
             _statusItem,
             new ToolStripSeparator(),
+            _autoVoiceItem,
             _voiceMenu,
             _rateMenu,
             new ToolStripSeparator(),
@@ -133,13 +149,17 @@ public sealed class TrayApp : IUserNotifier, IDisposable
             _icon.Text = "Virtual Mic TTS — đang đọc";
 
             // Sửa lỗi review: SpeechSynthesizer không thread-safe và SelectVoice/SetRate không
-            // được bảo vệ bởi semaphore của SapiTtsEngine. Đọc đang chạy trên thread pool
+            // được bảo vệ bởi semaphore của WinRtTtsEngine. Đọc đang chạy trên thread pool
             // (Task.Run trong SynthesizeAsync) trong khi thread UI vẫn rảnh để nhận click menu,
             // nên phải khóa hai menu này lại trong lúc đọc để tránh sửa giọng/tốc độ giữa chừng
             // làm hỏng lần tổng hợp đang diễn ra. Đổi giọng giữa câu cũng vô nghĩa — câu kế tiếp
             // sẽ dùng giá trị mới.
             _voiceMenu.Enabled = false;
             _rateMenu.Enabled = false;
+
+            // ConfigureAutoVoice chạm vào engine y như SelectVoice, nên khoá cùng lúc với
+            // _voiceMenu/_rateMenu ở trên.
+            _autoVoiceItem.Enabled = false;
 
             // Cùng lý do: một phiên đang chiếm _cts, bấm test lúc này chỉ bị bỏ qua im lặng.
             _testHotkeyItem.Enabled = false;
@@ -152,6 +172,7 @@ public sealed class TrayApp : IUserNotifier, IDisposable
 
             _voiceMenu.Enabled = true;
             _rateMenu.Enabled = true;
+            _autoVoiceItem.Enabled = true;
             _testHotkeyItem.Enabled = true;
         }
     }
@@ -179,6 +200,7 @@ public sealed class TrayApp : IUserNotifier, IDisposable
         var s = _getSettings();
         _monitorItem.Checked = s.Output.Monitor.Enabled;
         _remoteItem.Checked = s.RemoteHotkey.Enabled;
+        _autoVoiceItem.Checked = s.Tts.AutoVoice;
         RebuildVoiceMenu();
         RebuildRateMenu();
     }
@@ -199,8 +221,15 @@ public sealed class TrayApp : IUserNotifier, IDisposable
             {
                 _tts.SelectVoice(name);
                 var s = _getSettings();
-                _setSettings(s with { Tts = s.Tts with { Voice = name } });
-                RebuildVoiceMenu();
+                // Chọn tay nghĩa là muốn tay: tự bỏ tick "Tự chọn giọng theo ngôn ngữ", nếu
+                // không người dùng chọn giọng rồi thấy app vẫn đọc bằng giọng khác.
+                var updated = s with { Tts = s.Tts with { Voice = name, AutoVoice = false } };
+                _setSettings(updated);
+                _tts.ConfigureAutoVoice(false, updated.Tts.VoiceVi, updated.Tts.VoiceEn,
+                                        updated.Tts.VietnameseThreshold);
+                // SyncCheckboxes gọi RebuildVoiceMenu bên trong nó, nên câu này thay cho lời
+                // gọi RebuildVoiceMenu() cũ chứ không phải thêm vào.
+                SyncCheckboxes();
             };
             _voiceMenu.DropDownItems.Add(item);
         }
