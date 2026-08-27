@@ -8,6 +8,12 @@
 
   "tts": {
     "voice": "Microsoft Zira Desktop",
+    "autoVoice": true,
+    "voiceByLanguage": {
+      "vi": "Microsoft An",
+      "en": "Microsoft Zira Desktop"
+    },
+    "vietnameseThreshold": 0.05,
     "rate": 0,
     "volume": 100
   },
@@ -17,7 +23,8 @@
     "keys": "RAlt",
     "mode": "toggle",
     "preDelayMs": 150,
-    "postDelayMs": 250
+    "postDelayMs": 250,
+    "postReleaseDelayMs": 400
   },
 
   "text": { "maxChars": 2000 }

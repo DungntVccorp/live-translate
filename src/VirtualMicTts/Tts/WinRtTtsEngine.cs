@@ -129,30 +129,32 @@ public sealed class WinRtTtsEngine : ITtsEngine
     {
         // Gọi trong vùng semaphore, ngay trước khi tổng hợp: gán Voice giữa lúc đang tổng hợp
         // là đúng cái race mà việc khóa menu Giọng lúc đang đọc đã cố tránh.
-        if (!_autoVoice)
+        if (_autoVoice)
         {
-            LastUsedVoiceName = SelectedVoice?.Name;
-            return;
-        }
+            var wanted = LanguageDetector.Detect(text, _vietnameseThreshold) == "vi" ? _voiceVi : _voiceEn;
 
-        var wanted = LanguageDetector.Detect(text, _vietnameseThreshold) == "vi" ? _voiceVi : _voiceEn;
-
-        if (!string.IsNullOrWhiteSpace(wanted))
-        {
-            var match = SpeechSynthesizer.AllVoices.FirstOrDefault(
-                v => string.Equals(v.DisplayName, wanted, StringComparison.OrdinalIgnoreCase));
-
-            if (match is not null)
+            if (!string.IsNullOrWhiteSpace(wanted))
             {
-                _synth.Voice = match;
-                LastUsedVoiceName = match.DisplayName;
-                return;
+                var match = SpeechSynthesizer.AllVoices.FirstOrDefault(
+                    v => string.Equals(v.DisplayName, wanted, StringComparison.OrdinalIgnoreCase));
+
+                if (match is not null)
+                {
+                    _synth.Voice = match;
+                    LastUsedVoiceName = match.DisplayName;
+                    return;
+                }
             }
+
+            // Chưa cấu hình giọng cho ngôn ngữ này, hoặc giọng đã cấu hình không tồn tại trên
+            // máy (chưa cài gói ngôn ngữ). Lùi về giọng đã chọn — vẫn đọc được, chỉ là sai âm
+            // vị. Việc báo cho người dùng là của Program.cs, không phải của engine.
         }
 
-        // Chưa cấu hình giọng cho ngôn ngữ này, hoặc giọng đã cấu hình không tồn tại trên máy
-        // (chưa cài gói ngôn ngữ). Lùi về giọng đã chọn — vẫn đọc được, chỉ là sai âm vị. Việc
-        // báo cho người dùng là của Program.cs, không phải của engine.
+        // Khối phục hồi này PHẢI chạy cả khi tự chọn giọng vừa bị tắt (_autoVoice == false),
+        // không chỉ khi giọng cấu hình cho ngôn ngữ đang thiếu: nếu return sớm ở nhánh trên,
+        // giọng tự chọn của lần đọc trước sẽ bị bỏ sót lại trên _synth, và câu tiếp theo — dù
+        // đã tắt tự chọn — vẫn bị đọc bằng giọng cũ đó.
         if (SelectedVoice is { } fallback)
         {
             var info = SpeechSynthesizer.AllVoices.FirstOrDefault(
@@ -160,7 +162,10 @@ public sealed class WinRtTtsEngine : ITtsEngine
             if (info is not null) _synth.Voice = info;
         }
 
-        LastUsedVoiceName = SelectedVoice?.Name;
+        // Lấy từ giọng thực sự đang gán trên synthesizer, không phải từ SelectedVoice: để
+        // thuộc tính này không thể nói sai trên bất kỳ nhánh nào, kể cả khi fallback ở trên
+        // không tìm thấy giọng khớp và _synth.Voice vẫn còn giữ giọng của lần đọc trước.
+        LastUsedVoiceName = _synth.Voice.DisplayName;
     }
 
     public void Dispose()

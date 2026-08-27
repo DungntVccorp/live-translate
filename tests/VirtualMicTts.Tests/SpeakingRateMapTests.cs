@@ -49,7 +49,9 @@ public class SpeakingRateMapTests
     [Fact]
     public void ToSpeakingRate_LuonNamTrongDaiWinRtChoPhep()
     {
-        // WinRT SpeakingRate chỉ nhận 0.5..6.0; ra ngoài là ArgumentException lúc chạy.
+        // Đo thực trên máy đích (2026-08-27): WinRT nhận lặng lẽ cả 7.0 lẫn 0.1, không ném
+        // ArgumentException như tài liệu ngụ ý. Ở lại trong dải 0.5..6.0 mà API công bố là một
+        // cam kết ta tự giữ để không lệ thuộc hành vi ngoài tài liệu, không phải để né exception.
         for (var rate = -20; rate <= 20; rate++)
         {
             var result = SpeakingRateMap.ToSpeakingRate(rate);

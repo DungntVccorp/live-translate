@@ -261,8 +261,8 @@ của phương án tách theo từ không cần tồn tại.
 kèm đường lùi bỏ qua khi thiếu giọng.
 
 Map tốc độ: hợp đồng `ITtsEngine.SetRate` là **−10..10** (giữ từ §6.3 thiết kế gốc), tray chỉ
-phơi ra −5..5. Test biên `−10 → 0.5`, `10 → 6.0`, và `0 → 1.0`. Lưu ý map không tuyến tính hai
-phía quanh 1.0: nửa âm trải 0.5..1.0, nửa dương trải 1.0..6.0, nên phải test riêng từng nửa.
+phơi ra −5..5. Test biên `−10 → 0.5`, `10 → 3.0`, và `0 → 1.0`. Lưu ý map không tuyến tính hai
+phía quanh 1.0: nửa âm trải 0.5..1.0, nửa dương trải 1.0..3.0, nên phải test riêng từng nửa.
 
 ### Kiểm tra thủ công
 

@@ -286,4 +286,45 @@ public class WinRtTtsEngineTests
 
         Assert.Equal(en.Name, engine.SelectedVoice!.Name);
     }
+
+    [Fact]
+    public async Task AutoVoice_TatSauKhiBat_KhongConSotGiongTuChonCu()
+    {
+        // Bug review: tắt "tự chọn giọng" sau khi nó vừa tự chuyển sang giọng Việt phải trả về
+        // đúng giọng đã chọn tay. Bản lỗi return sớm ở nhánh !_autoVoice, bỏ qua khối phục hồi,
+        // nên _synth.Voice còn sót lại giọng Việt của lần đọc tự chọn trước đó. Dùng ĐỘ DÀI PCM
+        // làm bằng chứng khách quan giọng nào thực sự đọc — không dùng LastUsedVoiceName, vì đó
+        // là đúng cái field mà bug làm cho nói dối.
+        using var engine = new WinRtTtsEngine();
+        if (!HasVietnamese(engine)) return;
+
+        var vi = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("vi", StringComparison.OrdinalIgnoreCase));
+        var en = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("en", StringComparison.OrdinalIgnoreCase));
+        const string englishSentence = "This is a fixed English sentence used only to measure PCM length.";
+
+        // 1. Tham chiếu: câu tiếng Anh cố định đọc bằng giọng Anh, tự chọn tắt.
+        engine.SelectVoice(en.Name);
+        engine.ConfigureAutoVoice(false, vi.Name, en.Name, 0.05);
+        var enReference = await engine.SynthesizeAsync(englishSentence, CancellationToken.None);
+
+        // 2. Tham chiếu: CÙNG câu đó đọc bằng giọng Việt, tự chọn tắt.
+        engine.SelectVoice(vi.Name);
+        engine.ConfigureAutoVoice(false, vi.Name, en.Name, 0.05);
+        var viReference = await engine.SynthesizeAsync(englishSentence, CancellationToken.None);
+
+        if (enReference.Pcm.Length == viReference.Pcm.Length) return; // proxy không phân biệt được trên máy này
+
+        // 3. Chọn giọng Anh tay, bật tự chọn, đọc câu Việt (tự chọn chuyển sang giọng Việt),
+        //    rồi TẮT tự chọn và đọc lại câu tiếng Anh cố định.
+        engine.SelectVoice(en.Name);
+        engine.ConfigureAutoVoice(true, vi.Name, en.Name, 0.05);
+        await engine.SynthesizeAsync("Tôi cần đọc đoạn văn bản này.", CancellationToken.None);
+        engine.ConfigureAutoVoice(false, vi.Name, en.Name, 0.05);
+        var afterAutoOff = await engine.SynthesizeAsync(englishSentence, CancellationToken.None);
+
+        // Trước khi sửa: bằng viReference.Pcm.Length (giọng Việt tự chọn còn sót lại).
+        Assert.Equal(enReference.Pcm.Length, afterAutoOff.Pcm.Length);
+    }
 }

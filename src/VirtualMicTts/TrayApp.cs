@@ -25,6 +25,7 @@ public sealed class TrayApp : IUserNotifier, IDisposable
     private readonly Action<AppSettings> _setSettings;
     private readonly Action _reload;
     private readonly Func<Task> _testRemoteHotkey;
+    private readonly Action _warnMissingAutoVoices;
     private readonly string _settingsPath;
 
     private readonly Icon _idleIcon;
@@ -32,13 +33,15 @@ public sealed class TrayApp : IUserNotifier, IDisposable
     private readonly Icon _warningIcon;
 
     public TrayApp(ITtsEngine tts, Func<AppSettings> getSettings, Action<AppSettings> setSettings,
-                   Action reload, Func<Task> testRemoteHotkey, string settingsPath)
+                   Action reload, Func<Task> testRemoteHotkey, Action warnMissingAutoVoices,
+                   string settingsPath)
     {
         _tts = tts;
         _getSettings = getSettings;
         _setSettings = setSettings;
         _reload = reload;
         _testRemoteHotkey = testRemoteHotkey;
+        _warnMissingAutoVoices = warnMissingAutoVoices;
         _settingsPath = settingsPath;
 
         _idleIcon = CreateDotIcon(Color.FromArgb(0x3C, 0xB3, 0x71));
@@ -84,6 +87,10 @@ public sealed class TrayApp : IUserNotifier, IDisposable
             // sống mỗi lần; còn engine thì cache nên phải nói lại cho nó.
             _tts.ConfigureAutoVoice(updated.Tts.AutoVoice, updated.Tts.VoiceVi, updated.Tts.VoiceEn,
                                     updated.Tts.VietnameseThreshold);
+            // Tick checkbox này là một thay đổi cấu hình y như "Tải lại cấu hình" — nếu người
+            // dùng vừa bật tự chọn giọng mà máy thiếu giọng vi/en đã cấu hình, phải báo ngay,
+            // không đợi tới lần đọc đầu tiên rồi mới lộ ra.
+            _warnMissingAutoVoices();
         };
 
         var openSettings = new ToolStripMenuItem("Mở settings.json");

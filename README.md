@@ -77,7 +77,6 @@ ngắt giữa thao tác servicing có thể để lại trạng thái dở dang 
 **Giới hạn đã biết:** tiếng Việt viết KHÔNG DẤU sẽ bị đọc bằng giọng tiếng Anh, vì không có
 tín hiệu nào để nhận ra nó là tiếng Việt.
 
-
 ## Phát triển
 
 ```bash

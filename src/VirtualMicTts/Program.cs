@@ -64,6 +64,7 @@ internal static class Program
             setSettings: updated => settings = updated,
             reload: () => ReloadSettings(settingsPath, ref settings, tts, hotkeys, queue, tray),
             testRemoteHotkey: () => queue.TestRemoteHotkeyAsync(TestHotkeyHoldMs),
+            warnMissingAutoVoices: () => WarnMissingAutoVoices(tray, tts, settings),
             settingsPath);
 
         try
@@ -124,31 +125,7 @@ internal static class Program
                     "chất lượng đọc tiếng Anh có thể kém.");
             }
 
-            // Spec §8: giọng cấu hình cho một ngôn ngữ mà máy không có thì phải nói ra một lần
-            // lúc này, không phải mỗi câu — Windows chặn balloon liên tiếp và người dùng sẽ mất
-            // luôn cảnh báo thật.
-            if (settings.Tts.AutoVoice)
-            {
-                var available = tts.GetVoices();
-                bool Missing(string name) =>
-                    !available.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
-
-                if (Missing(settings.Tts.VoiceVi))
-                {
-                    tray.Notify(NotifyLevel.Warning,
-                        $"Chưa có giọng tiếng Việt '{settings.Tts.VoiceVi}'. Cài bằng lệnh " +
-                        "PowerShell quyền admin: Add-WindowsCapability -Online -Name " +
-                        "\"Language.TextToSpeech~~~vi-VN~0.0.1.0\". Tạm dùng " +
-                        $"'{tts.SelectedVoice?.Name}' thay thế.");
-                }
-
-                if (Missing(settings.Tts.VoiceEn))
-                {
-                    tray.Notify(NotifyLevel.Warning,
-                        $"Chưa có giọng tiếng Anh '{settings.Tts.VoiceEn}' — tạm dùng " +
-                        $"'{tts.SelectedVoice?.Name}' thay thế.");
-                }
-            }
+            WarnMissingAutoVoices(tray, tts, settings);
 
             // Sửa lỗi review: FindByNameContains trả về một IAudioOutputDevice còn sống (bọc
             // MMDevice COM) khi tìm thấy thiết bị — đây là trường hợp bình thường lúc khởi động.
@@ -288,6 +265,40 @@ internal static class Program
             }
         }
 
+        WarnMissingAutoVoices(tray, tts, settings);
+
         tray.SyncCheckboxes();
+    }
+
+    /// <summary>
+    /// Spec §8: giọng cấu hình cho một ngôn ngữ mà máy không có thì phải nói ra một lần cho mỗi
+    /// lần tải lại cấu hình, không phải mỗi câu — Windows chặn balloon liên tiếp và người dùng
+    /// sẽ mất luôn cảnh báo thật. Gọi ở cuối <see cref="Main"/>, cuối <see cref="ReloadSettings"/>,
+    /// và trong handler tick "Tự chọn giọng theo ngôn ngữ" trên tray — ba nơi duy nhất mà cấu
+    /// hình tự chọn giọng có thể đổi.
+    /// </summary>
+    private static void WarnMissingAutoVoices(TrayApp tray, ITtsEngine tts, AppSettings settings)
+    {
+        if (!settings.Tts.AutoVoice) return;
+
+        var available = tts.GetVoices();
+        bool Missing(string name) =>
+            !available.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        if (Missing(settings.Tts.VoiceVi))
+        {
+            tray.Notify(NotifyLevel.Warning,
+                $"Chưa có giọng tiếng Việt '{settings.Tts.VoiceVi}'. Cài bằng lệnh " +
+                "PowerShell quyền admin: Add-WindowsCapability -Online -Name " +
+                "\"Language.TextToSpeech~~~vi-VN~0.0.1.0\". Tạm dùng " +
+                $"'{tts.SelectedVoice?.Name}' thay thế.");
+        }
+
+        if (Missing(settings.Tts.VoiceEn))
+        {
+            tray.Notify(NotifyLevel.Warning,
+                $"Chưa có giọng tiếng Anh '{settings.Tts.VoiceEn}' — tạm dùng " +
+                $"'{tts.SelectedVoice?.Name}' thay thế.");
+        }
     }
 }
