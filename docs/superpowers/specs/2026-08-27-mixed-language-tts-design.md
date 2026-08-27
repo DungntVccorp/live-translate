@@ -73,8 +73,10 @@ WinRT là API duy nhất thấy giọng OneCore. Kéo theo:
 - `SpeechSynthesizer.SynthesizeTextToStreamAsync` trả stream WAV → phải đọc header lấy đúng
   định dạng thay vì giả định 16 kHz mono. `AudioRouter` đã tự resample về mix format của
   thiết bị nên tầng dưới không đổi.
-- Thang tốc độ: SAPI −10..10 → WinRT `Options.SpeakingRate` 0.5..6.0, mặc định 1.0. Menu
-  "Tốc độ" giữ nguyên −5..5 để người dùng không phải học lại; việc map là chi tiết nội bộ.
+- Thang tốc độ: `-10..10` (hợp đồng `ITtsEngine.SetRate`, giữ nguyên) → WinRT
+  `Options.SpeakingRate`. WinRT cho phép `0.5..6.0`, nhưng chỉ map tới **`0.5..3.0`**: audio này
+  nuôi một bộ ASR chứ không nuôi tai người, và đọc quá nhanh làm giảm độ chính xác phiên âm nên
+  phần trên của dải là giá trị không dùng được. Menu "Tốc độ" giữ nguyên `-5..5`.
 - Giữ semaphore tuần tự hoá như `SapiTtsEngine`: `SpeechSynthesizer` của WinRT cũng không
   phải thread-safe, và `SynthesizeAsync` vẫn bị gọi từ thread pool.
 

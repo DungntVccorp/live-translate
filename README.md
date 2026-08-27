@@ -55,6 +55,29 @@ Hai giá trị hay phải tinh chỉnh:
   đến quá gần sự kiện bàn phím trước đó. So chiếu bằng menu "Kiểm tra phím tắt" — menu chạy được
   mà phím tắt không chạy thì đây là núm cần tăng
 
+### Đọc văn bản lẫn tiếng Việt và tiếng Anh
+
+App tự chọn giọng theo ngôn ngữ chủ đạo của đoạn text. Cần cài gói giọng tiếng Việt một lần,
+bằng PowerShell quyền Administrator:
+
+```powershell
+Add-WindowsCapability -Online -Name "Language.TextToSpeech~~~vi-VN~0.0.1.0"
+```
+
+Lệnh này tải từ Windows Update và có thể mất 15–60 phút mà không hiện tiến trình. Đừng Ctrl+C:
+ngắt giữa thao tác servicing có thể để lại trạng thái dở dang phải `DISM /Cleanup-Image` mới dọn.
+
+- `tts.autoVoice` — bật (mặc định) thì tự chọn giọng; tắt thì luôn dùng `tts.voice`
+- `tts.voiceByLanguage.vi` / `tts.voiceByLanguage.en` — tên giọng cho từng ngôn ngữ. Để trống
+  hoặc bỏ hẳn thì dùng mặc định (`Microsoft An` / `Microsoft Zira Desktop`)
+- `tts.vietnameseThreshold` — tỷ lệ chữ cái có dấu tiếng Việt để coi đoạn text là tiếng Việt.
+  Mặc định `0.05`, cố ý thấp: giọng Việt đọc từ tiếng Anh thì bộ nhận dạng vẫn nghe được, còn
+  giọng Anh đọc chữ Việt thì hỏng hẳn
+
+**Giới hạn đã biết:** tiếng Việt viết KHÔNG DẤU sẽ bị đọc bằng giọng tiếng Anh, vì không có
+tín hiệu nào để nhận ra nó là tiếng Việt.
+
+
 ## Phát triển
 
 ```bash
