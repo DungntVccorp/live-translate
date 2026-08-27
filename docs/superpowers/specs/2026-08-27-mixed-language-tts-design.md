@@ -56,7 +56,7 @@ Dự đoán trên đã được kiểm chứng trực tiếp bằng script spike
 - TFM `net8.0-windows10.0.19041.0` + WinRT + NAudio 2.2.1 biên dịch không cảnh báo, không xung đột.
 
 Tức là toàn bộ phần kỹ thuật của mục 3.1 đã được chứng minh trước khi viết code sản phẩm.
-Phần còn chưa biết là mục 9 — chất lượng phiên âm của Typeless.
+Chất lượng phiên âm của Typeless — giả định trung tâm còn lại — cũng đã xác nhận đạt, xem mục 9.
 
 ## 3. Quyết định kiến trúc
 
