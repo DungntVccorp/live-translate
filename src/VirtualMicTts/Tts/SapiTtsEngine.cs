@@ -40,6 +40,16 @@ public sealed class SapiTtsEngine : ITtsEngine
 
     public void SetVolume(int volume) => _synth.Volume = Math.Clamp(volume, 0, 100);
 
+    /// <summary>
+    /// Không làm gì: engine này sắp bị xoá (Task 7) và chưa bao giờ dùng được giọng tiếng Việt,
+    /// nên tự chọn giọng ở đây là vô nghĩa. Chỉ tồn tại để interface đủ thành viên.
+    /// </summary>
+    public void ConfigureAutoVoice(bool enabled,
+                                   string voiceVi, string voiceEn,
+                                   double vietnameseThreshold)
+    {
+    }
+
     public async Task<SynthesizedAudio> SynthesizeAsync(string text, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();

@@ -19,8 +19,18 @@ public sealed class WinRtTtsEngine : ITtsEngine
     private readonly SpeechSynthesizer _synth = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _disposed;
+    private bool _autoVoice;
+    private string _voiceVi = "";
+    private string _voiceEn = "";
+    private double _vietnameseThreshold = 0.05;
 
     public TtsVoice? SelectedVoice { get; private set; }
+
+    /// <summary>
+    /// Tên giọng thực sự dùng ở lần tổng hợp gần nhất. Khác <see cref="SelectedVoice"/> khi
+    /// tự chọn giọng đang bật. Phơi ra để test kiểm được, và để chẩn đoán khi đọc sai giọng.
+    /// </summary>
+    public string? LastUsedVoiceName { get; private set; }
 
     public IReadOnlyList<TtsVoice> GetVoices() =>
         SpeechSynthesizer.AllVoices
@@ -38,6 +48,16 @@ public sealed class WinRtTtsEngine : ITtsEngine
 
     public void SetVolume(int volume) => _synth.Options.AudioVolume = Math.Clamp(volume, 0, 100) / 100.0;
 
+    public void ConfigureAutoVoice(bool enabled,
+                                   string voiceVi, string voiceEn,
+                                   double vietnameseThreshold)
+    {
+        _autoVoice = enabled;
+        _voiceVi = voiceVi;
+        _voiceEn = voiceEn;
+        _vietnameseThreshold = vietnameseThreshold;
+    }
+
     public async Task<SynthesizedAudio> SynthesizeAsync(string text, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -47,6 +67,7 @@ public sealed class WinRtTtsEngine : ITtsEngine
         try
         {
             ct.ThrowIfCancellationRequested();
+            ApplyAutoVoice(text);
 
             using var speech = await _synth.SynthesizeTextToStreamAsync(text).AsTask(ct)
                                            .ConfigureAwait(false);
@@ -97,6 +118,49 @@ public sealed class WinRtTtsEngine : ITtsEngine
             ?? all[0];
 
         return (info, new TtsVoice(info.DisplayName, info.Language));
+    }
+
+    /// <summary>
+    /// Đặt giọng theo ngôn ngữ chủ đạo của <paramref name="text"/>. Không đổi
+    /// <see cref="SelectedVoice"/> — thuộc tính đó giữ nghĩa "giọng đã cấu hình/chọn tay", và
+    /// cả cảnh báo lúc khởi động lẫn dấu tick trên tray đều dựa vào nó.
+    /// </summary>
+    private void ApplyAutoVoice(string text)
+    {
+        // Gọi trong vùng semaphore, ngay trước khi tổng hợp: gán Voice giữa lúc đang tổng hợp
+        // là đúng cái race mà việc khóa menu Giọng lúc đang đọc đã cố tránh.
+        if (!_autoVoice)
+        {
+            LastUsedVoiceName = SelectedVoice?.Name;
+            return;
+        }
+
+        var wanted = LanguageDetector.Detect(text, _vietnameseThreshold) == "vi" ? _voiceVi : _voiceEn;
+
+        if (!string.IsNullOrWhiteSpace(wanted))
+        {
+            var match = SpeechSynthesizer.AllVoices.FirstOrDefault(
+                v => string.Equals(v.DisplayName, wanted, StringComparison.OrdinalIgnoreCase));
+
+            if (match is not null)
+            {
+                _synth.Voice = match;
+                LastUsedVoiceName = match.DisplayName;
+                return;
+            }
+        }
+
+        // Chưa cấu hình giọng cho ngôn ngữ này, hoặc giọng đã cấu hình không tồn tại trên máy
+        // (chưa cài gói ngôn ngữ). Lùi về giọng đã chọn — vẫn đọc được, chỉ là sai âm vị. Việc
+        // báo cho người dùng là của Program.cs, không phải của engine.
+        if (SelectedVoice is { } fallback)
+        {
+            var info = SpeechSynthesizer.AllVoices.FirstOrDefault(
+                v => string.Equals(v.DisplayName, fallback.Name, StringComparison.OrdinalIgnoreCase));
+            if (info is not null) _synth.Voice = info;
+        }
+
+        LastUsedVoiceName = SelectedVoice?.Name;
     }
 
     public void Dispose()

@@ -58,6 +58,12 @@ public sealed class FakeTtsEngine : ITtsEngine
 
     public void SetVolume(int volume) { }
 
+    public bool AutoVoiceEnabled { get; private set; }
+
+    public void ConfigureAutoVoice(bool enabled,
+                                   string voiceVi, string voiceEn,
+                                   double vietnameseThreshold) => AutoVoiceEnabled = enabled;
+
     public async Task<SynthesizedAudio> SynthesizeAsync(string text, CancellationToken ct)
     {
         _log.Add("synthesize");

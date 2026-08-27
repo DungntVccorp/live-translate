@@ -172,4 +172,118 @@ public class WinRtTtsEngineTests
         await Assert.ThrowsAsync<ObjectDisposedException>(
             () => engine.SynthesizeAsync("Hello", CancellationToken.None));
     }
+
+    // ---- Tự chọn giọng theo ngôn ngữ -------------------------------------
+
+    private const string NoVoice = "";
+
+    [Fact]
+    public async Task AutoVoice_VanBanViet_ChonGiongViet()
+    {
+        using var engine = new WinRtTtsEngine();
+        if (!HasVietnamese(engine)) return;
+
+        var vi = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("vi", StringComparison.OrdinalIgnoreCase));
+        var en = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("en", StringComparison.OrdinalIgnoreCase));
+
+        engine.SelectVoice(en.Name);
+        engine.ConfigureAutoVoice(true, vi.Name, en.Name, 0.05);
+
+        await engine.SynthesizeAsync("Tôi cần đọc đoạn văn bản này.", CancellationToken.None);
+
+        Assert.Equal(vi.Name, engine.LastUsedVoiceName);
+    }
+
+    [Fact]
+    public async Task AutoVoice_VanBanAnh_ChonGiongAnh()
+    {
+        using var engine = new WinRtTtsEngine();
+        if (!HasVietnamese(engine)) return;
+
+        var vi = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("vi", StringComparison.OrdinalIgnoreCase));
+        var en = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("en", StringComparison.OrdinalIgnoreCase));
+
+        engine.SelectVoice(vi.Name);
+        engine.ConfigureAutoVoice(true, vi.Name, en.Name, 0.05);
+
+        await engine.SynthesizeAsync("Please read this sentence aloud.", CancellationToken.None);
+
+        Assert.Equal(en.Name, engine.LastUsedVoiceName);
+    }
+
+    [Fact]
+    public async Task AutoVoice_Tat_LuonDungGiongDaChonTay()
+    {
+        using var engine = new WinRtTtsEngine();
+        var voices = engine.GetVoices();
+        var en = voices.First(v => v.Culture.StartsWith("en", StringComparison.OrdinalIgnoreCase));
+        // Giọng khác hẳn để chứng minh cờ tắt thực sự thắng, chứ không phải hai đường cùng
+        // dẫn về một kết quả rồi test pass vì trùng hợp.
+        var other = voices.First(v => v.Name != en.Name);
+
+        engine.SelectVoice(en.Name);
+        engine.ConfigureAutoVoice(false, other.Name, other.Name, 0.05);
+
+        await engine.SynthesizeAsync("Tôi cần đọc đoạn văn bản này.", CancellationToken.None);
+
+        Assert.Equal(en.Name, engine.LastUsedVoiceName);
+    }
+
+    [Fact]
+    public async Task AutoVoice_GiongCauHinhKhongTonTai_LuiVeGiongDaChon_KhongNem()
+    {
+        using var engine = new WinRtTtsEngine();
+        var en = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("en", StringComparison.OrdinalIgnoreCase));
+
+        engine.SelectVoice(en.Name);
+        engine.ConfigureAutoVoice(true, "Giong Khong Ton Tai 12345", en.Name, 0.05);
+
+        // Không được ném: người dùng chưa cài gói vi-VN vẫn phải đọc được, chỉ là bằng giọng lùi.
+        var audio = await engine.SynthesizeAsync("Tôi cần đọc.", CancellationToken.None);
+
+        Assert.True(audio.Pcm.Length > 0);
+        Assert.Equal(en.Name, engine.LastUsedVoiceName);
+    }
+
+    [Fact]
+    public async Task AutoVoice_ChuaCauHinhGiongNao_LuiVeGiongDaChon()
+    {
+        using var engine = new WinRtTtsEngine();
+        var en = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("en", StringComparison.OrdinalIgnoreCase));
+
+        engine.SelectVoice(en.Name);
+        engine.ConfigureAutoVoice(true, NoVoice, NoVoice, 0.05);
+
+        await engine.SynthesizeAsync("Tôi cần đọc đoạn văn bản này.", CancellationToken.None);
+
+        Assert.Equal(en.Name, engine.LastUsedVoiceName);
+    }
+
+    [Fact]
+    public async Task AutoVoice_KhongDoiSelectedVoice()
+    {
+        // SelectedVoice giữ nghĩa "giọng đã cấu hình/chọn tay". Program.cs dùng nó cho cảnh báo
+        // lúc khởi động và TrayApp dùng cho dấu tick — nếu tự chọn giọng làm nó nhảy theo từng
+        // câu thì cả hai chỗ đó nói sai.
+        using var engine = new WinRtTtsEngine();
+        if (!HasVietnamese(engine)) return;
+
+        var vi = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("vi", StringComparison.OrdinalIgnoreCase));
+        var en = engine.GetVoices()
+            .First(v => v.Culture.StartsWith("en", StringComparison.OrdinalIgnoreCase));
+
+        engine.SelectVoice(en.Name);
+        engine.ConfigureAutoVoice(true, vi.Name, en.Name, 0.05);
+
+        await engine.SynthesizeAsync("Tôi cần đọc đoạn văn bản này.", CancellationToken.None);
+
+        Assert.Equal(en.Name, engine.SelectedVoice!.Name);
+    }
 }

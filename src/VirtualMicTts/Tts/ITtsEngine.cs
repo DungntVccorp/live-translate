@@ -20,5 +20,18 @@ public interface ITtsEngine : IDisposable
 
     void SetVolume(int volume);
 
+    /// <summary>
+    /// Cấu hình việc tự chọn giọng theo ngôn ngữ chủ đạo của text.
+    /// </summary>
+    /// <remarks>
+    /// Đặt ở tầng engine chứ không ở <c>SpeechQueue</c> dù chỗ đó đã có sẵn cấu hình: giữ
+    /// <c>SpeechQueue</c> đóng băng đáng giá hơn, vì nó là file mang cả bốn bất biến an toàn.
+    /// Ngưỡng truyền vào đây thay vì để engine đọc <c>AppSettings</c>, để tầng TTS không phụ
+    /// thuộc tầng cấu hình.
+    /// </remarks>
+    void ConfigureAutoVoice(bool enabled,
+                            string voiceVi, string voiceEn,
+                            double vietnameseThreshold);
+
     Task<SynthesizedAudio> SynthesizeAsync(string text, CancellationToken ct);
 }
