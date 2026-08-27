@@ -1,7 +1,7 @@
 # Thiết kế: đọc văn bản lẫn tiếng Việt và tiếng Anh
 
 Ngày: 2026-08-27
-Trạng thái: chờ kết quả spike (mục 9) trước khi thực thi
+Trạng thái: cửa spike (mục 9) ĐÃ ĐẠT 2026-08-27 — sẵn sàng lập kế hoạch thực thi
 Bổ sung cho: `2026-08-18-virtual-mic-tts-design.md` — thay thế mục §3.4 của tài liệu đó
 
 ## 1. Bối cảnh và mục tiêu
@@ -98,9 +98,12 @@ không cần chiếm đa số. Ngưỡng mặc định 5% chữ cái có dấu. 
 giọng Anh.
 
 Giới hạn đã biết: tiếng Việt **viết không dấu** ("toi can deploy cai service nay") không có
-tín hiệu nào để nhận và sẽ bị đọc bằng giọng Anh. Không xử lý trong phiên bản này. Hướng mở
-rộng nếu cần: thêm danh sách hư từ Việt không dấu (`toi cua nay cho khong duoc`…) làm tín
-hiệu phụ. Không làm sẵn vì chưa biết người dùng có gặp loại văn bản đó hay không.
+tín hiệu nào để nhận và sẽ bị đọc bằng giọng Anh.
+
+**Đã xác nhận với người dùng (2026-08-27): không cần xử lý.** Văn bản nguồn của họ luôn viết
+đủ dấu. Nếu về sau gặp loại không dấu, hướng mở rộng là thêm danh sách hư từ Việt không dấu
+(`toi cua nay cho khong duoc`…) làm tín hiệu phụ khi tỷ lệ dấu bằng 0 — sửa trong ruột
+`LanguageDetector`, không đụng kiến trúc.
 
 ## 4. Kiến trúc
 
@@ -234,8 +237,10 @@ Kiểm trước khi viết engine, bằng script bỏ đi không vào `src/`:
 2. Script ~15 dòng dùng WinRT tổng hợp một câu lẫn Việt–Anh, bơm thẳng vào `CABLE Input`.
 3. Bật Typeless, đối chiếu chữ nó ra với văn bản gốc.
 
-Đạt → thực thi thiết kế này. Không đạt → viết spec mới cho phương án tách đoạn, với dữ liệu
-thật thay vì phỏng đoán.
+KẾT QUẢ 2026-08-27: **ĐẠT.** WinRT thấy `vi-VN Microsoft An`; Typeless phiên âm đúng các từ
+tiếng Anh do giọng Việt đọc. Giả định trung tâm được xác nhận bằng dữ liệu thật, nên mục 3.2
+(một giọng, không tách đoạn) và 3.3 (ngưỡng thấp bất đối xứng) đứng vững. Toàn bộ sự phức tạp
+của phương án tách theo từ không cần tồn tại.
 
 ## 10. Chiến lược kiểm thử
 
