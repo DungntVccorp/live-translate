@@ -33,7 +33,7 @@ public class LanguageDetectorTests
     [Fact]
     public void Detect_ChiMotChuCoDauGiuaCauAnhDai_VanTraVeVi_NeuVuotNguong()
     {
-        // "ở" là 1 dấu trên 6 chữ cái = 16,7% > 5%.
+        // "ở" phân rã thành o + horn + hook = 2 dấu trên 6 chữ cái = 33% > 5%.
         Assert.Equal("vi", LanguageDetector.Detect("mở code", Threshold));
     }
 

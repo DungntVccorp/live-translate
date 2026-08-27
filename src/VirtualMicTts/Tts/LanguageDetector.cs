@@ -18,8 +18,8 @@ namespace VirtualMicTts.Tts;
 public static class LanguageDetector
 {
     /// <summary>Dấu tổ hợp Unicode — sau khi Normalize(FormD) thì dấu tiếng Việt nằm ở đây.</summary>
-    private const char CombiningFirst = '̀';
-    private const char CombiningLast = 'ͯ';
+    private const char CombiningFirst = '\u0300';
+    private const char CombiningLast = '\u036F';
 
     public static string Detect(string? text, double threshold)
     {
