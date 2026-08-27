@@ -101,6 +101,28 @@ loa ngoài, micro thật của bạn sẽ bắt lại tiếng đọc và cả ph
       balloon đầu tiên rồi lặng lẽ bỏ qua phần còn lại trong vài giây — đây là hành vi
       của hệ thống, không phải lỗi app. Nếu cần xem tất cả, mở Action Center.
 
+
+## Đọc văn bản lẫn tiếng Việt và tiếng Anh
+
+- [ ] Menu tray có mục "Tự chọn giọng theo ngôn ngữ" và mặc định ĐANG được tick
+- [ ] Menu "Giọng" liệt kê nhiều hơn 12 giọng, và có `Microsoft An (vi-VN)`
+- [ ] Sao chép "Tôi cần deploy cái service này lên production trước sprint review." rồi bấm
+      `Ctrl+Alt+S` → giọng Việt đọc, và Typeless ra đúng cả phần tiếng Việt lẫn tám từ tiếng
+      Anh: deploy, service, production, sprint review
+- [ ] Sao chép một câu tiếng Anh thuần → giọng Anh đọc (không hồi quy so với trước)
+- [ ] Bỏ tick "Tự chọn giọng theo ngôn ngữ" → văn bản tiếng Việt bị đọc bằng giọng đã chọn tay
+      (nghe sai âm vị) — xác nhận checkbox thực sự có tác dụng
+- [ ] Chọn tay một giọng trong menu "Giọng" → checkbox "Tự chọn giọng" TỰ BỎ TICK
+- [ ] Đặt `tts.voiceByLanguage.vi` thành một tên không tồn tại, bấm "Tải lại cấu hình" → balloon
+      cảnh báo nêu tên giọng sai và nguyên văn lệnh `Add-WindowsCapability`; app vẫn đọc được
+      bằng giọng lùi, KHÔNG crash
+- [ ] Đặt `tts.vietnameseThreshold` thành `0.9`, tải lại → câu lẫn Việt-Anh giờ bị đọc bằng
+      giọng Anh (xác nhận ngưỡng có tác dụng), rồi đặt lại `0.05`
+- [ ] Tiếng Việt viết KHÔNG DẤU ("toi can deploy cai service nay") → bị đọc bằng giọng Anh.
+      Đây là giới hạn đã biết ghi ở spec §3.3, KHÔNG phải lỗi
+- [ ] Đổi `tts.rate` sang `5`, tải lại → đọc nhanh hơn rõ rệ nhưng Typeless vẫn phiên âm đúng;
+      đổi sang `-5` → đọc chậm hơn
+
 ## Tinh chỉnh độ trễ
 
 - [ ] Nếu tool bị mất chữ đầu câu → tăng `preDelayMs`
