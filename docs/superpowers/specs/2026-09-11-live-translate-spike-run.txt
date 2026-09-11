@@ -1,0 +1,273 @@
+Bat  : CABLE Input (VB-Audio Virtual Cable)
+Phat : Headphones (AB13X USB Audio)
+Dich : -> vi, 960s, nguong 0.0050
+
+[    0.2s] phien #1 mo (moi)
+[    0.6s] setupComplete (phien #1, mo sau 0.62s)
+[    9.5s] GOC  [en] Good morning, everyone.
+[    9.7s] DICH Chào buổi sáng mọi người.
+[   10.3s] GOC  [en]  Thanks for joining today's
+[   10.4s] DICH  Cảm ơn các bạn đã
+[   11.5s] GOC  [en]  call.
+[   11.7s] DICH  tham gia cuộc gọi hôm nay.
+[   12.4s] GOC  [en]  Let's start with the
+[   12.7s] DICH  Hãy bắt đầu
+[   13.5s] GOC  [en]  deployment status.
+[   13.7s] DICH  với tình hình triển khai.
+[   14.6s] GOC  [en]  The new
+[   14.9s] DICH  Bản
+[   15.6s] GOC  [en]  release went out on
+[   15.9s] DICH  phát hành mới đã được
+[   16.6s] GOC  [en]  Tuesday
+[   16.9s] DICH  tung ra vào thứ Ba
+[   17.7s] GOC  [en]  and we have seen about
+[   18.0s] DICH  và chúng ta đã
+[   18.8s] GOC  [en]  a 15%
+[   18.9s] DICH  thấy mức giảm khoảng
+[   19.6s] GOC  [en]  drop in error rates
+[   19.9s] DICH  15%
+[   21.0s] GOC  [en]  since then.
+[   21.2s] DICH  tỷ lệ lỗi kể từ đó.
+[   22.1s] GOC  [en]  However,
+[   22.5s] DICH  Tuy nhiên,
+[   22.9s] GOC  [en]  there is one open
+[   23.2s] DICH  có một vấn đề
+[   24.1s] GOC  [en]  issue.
+[   24.4s] DICH  đang mở.
+[   25.1s] GOC  [en]  The payment service
+[   25.4s] DICH  Dịch vụ thanh toán
+[   26.2s] GOC  [en]  still times out under
+[   26.5s] DICH  vẫn bị hết thời gian
+[   27.2s] GOC  [en]  heavy load,
+[   27.4s] DICH  khi tải nặng,
+[   28.2s] GOC  [en]  roughly once every
+[   28.4s] DICH  khoảng một lần mỗi
+[   29.1s] GOC  [en]  200
+[   29.4s] DICH  200 yêu cầu.
+[   30.4s] GOC  [en]  requests.
+[   30.7s] DICH  Tôi
+[   31.5s] GOC  [en]  I would like to
+[   31.7s] DICH  muốn đề xuất
+[   32.5s] GOC  [en]  propose that we delay the
+[   32.7s] DICH  rằng chúng ta nên hoãn
+[   33.5s] GOC  [en]  next release by one
+[   33.7s] DICH  bản phát hành tiếp theo
+[   34.5s] GOC  [en]  week so
+[   34.7s] DICH  một tuần để
+[   35.5s] GOC  [en]  the team can finish the
+[   35.7s] DICH  nhóm có thể hoàn thành
+[   36.5s] GOC  [en]  fix properly.
+[   36.7s] DICH  việc sửa lỗi đúng cách.
+[   37.8s] GOC  [en]  Does
+[   37.9s] DICH  Có ai
+[   38.8s] GOC  [en]  anyone have concerns
+[   38.9s] DICH  có lo ngại gì
+[   39.7s] GOC  [en]  about that
+[   39.9s] DICH  về mốc thời gian đó
+[  540.7s] *** goAway *** phien #1 song 540.7s roi nhan goAway, timeLeft=50s
+[  558.1s] *** goAway *** phien #1 song 558.1s roi nhan goAway, timeLeft=50s
+[  561.1s] GOC  [en] timeline? Good morning, everyone.
+[  561.3s] DICH không? Chào buổi sáng
+[  561.7s] GOC  [en]  Thanks for joining today's
+[  562.0s] DICH  mọi người. Cảm ơn các
+[  562.4s] GOC  [en]  call.
+[  562.7s] DICH  bạn đã tham gia cuộc gọi hôm nay.
+[  563.0s] GOC  [en]  Let's start with the
+[  563.3s] DICH  Hãy bắt đầu
+[  563.7s] GOC  [en]  deployment status.
+[  564.0s] DICH  với tình hình triển khai.
+[  564.5s] GOC  [en]  The new
+[  564.7s] DICH  Bản
+[  565.5s] GOC  [en]  release went out on
+[  565.7s] DICH  phát hành mới đã được
+[  566.6s] GOC  [en]  Tuesday
+[  566.7s] DICH  tung ra vào thứ Ba
+[  567.5s] GOC  [en]  and we have seen
+[  567.7s] DICH  và chúng ta đã thấy
+[  568.6s] GOC  [en]  about a 15%
+[  568.8s] DICH  mức giảm khoảng 15%
+[  569.5s] GOC  [en]  drop in error
+[  569.8s] DICH  tỷ lệ lỗi
+[  570.5s] GOC  [en]  rates since then.
+[  570.7s] DICH  kể từ đó.
+[  571.8s] GOC  [en]  However,
+[  572.0s] DICH  Tuy nhiên,
+[  572.8s] GOC  [en]  there is one open
+[  573.0s] DICH  có một vấn đề
+[  574.0s] GOC  [en]  issue.
+[  574.3s] DICH  đang mở.
+[  575.0s] GOC  [en]  The payment service
+[  575.2s] DICH  Dịch vụ thanh toán
+[  576.0s] GOC  [en]  still times out
+[  576.2s] DICH  vẫn bị hết thời gian
+[  577.0s] GOC  [en]  under heavy load,
+[  577.2s] DICH  khi tải nặng,
+[  578.0s] GOC  [en]  roughly once
+[  578.2s] DICH  khoảng một lần
+[  579.0s] GOC  [en]  every 200
+[  579.2s] DICH  mỗi 200 yêu cầu.
+[  580.0s] GOC  [en]  requests.
+[  581.1s] GOC  [en]  I would like to
+[  581.2s] DICH  Tôi muốn đề
+[  582.1s] GOC  [en]  propose that we
+[  582.5s] DICH  xuất rằng chúng ta nên
+[  583.2s] GOC  [en]  delay the next release
+[  583.5s] DICH  hoãn bản phát hành tiếp
+[  584.1s] GOC  [en]  by one week
+[  584.5s] DICH  theo một tuần
+[  585.1s] GOC  [en]  so the team can
+[  585.5s] DICH  để nhóm có thể
+[  586.1s] GOC  [en]  finish the fix
+[  586.5s] DICH  hoàn thành việc sửa lỗi
+[  587.3s] GOC  [en]  properly.
+[  587.5s] DICH  đúng cách.
+[  588.3s] GOC  [en]  Does anyone have
+[  588.5s] DICH  Có ai có lo
+[  589.4s] GOC  [en]  concerns about that
+[  589.7s] DICH  ngại gì về mốc thời gian
+[  608.1s] server dong phien #1: 1008 PolicyViolation — Connection aborted because the client failed to close the connection after receiving a GoAway signal once the session durat
+[  608.1s] phien #1 ket thuc sau 608.1s (WS CloseReceived)
+[  608.1s] noi lai...
+[  608.3s] phien #2 mo (noi lai bang handle)
+[  608.9s] setupComplete (phien #2, mo sau 0.83s)
+[  631.8s] GOC  [en] timeline? Good morning, everyone.
+[  632.0s] DICH đó không? Chào buổi
+[  632.6s] GOC  [en]  Thanks for joining today's
+[  632.7s] DICH  sáng mọi người. Cảm
+[  633.2s] GOC  [en]  call.
+[  633.4s] DICH  ơn các bạn đã tham gia cuộc
+[  633.9s] GOC  [en]  Let's start with the
+[  634.2s] DICH  gọi hôm nay. Hãy
+[  634.9s] GOC  [en]  deployment status.
+[  635.2s] DICH  bắt đầu với tình hình triển
+[  635.8s] GOC  [en]  The new
+[  635.9s] DICH  khai. Bản
+[  636.8s] GOC  [en]  release went out on
+[  637.2s] DICH  phát hành mới đã được
+[  637.7s] GOC  [en]  Tuesday
+[  637.9s] DICH  tung ra vào thứ Ba
+[  638.7s] GOC  [en]  and we have seen about
+[  638.9s] DICH  và chúng ta đã thấy
+[  639.6s] GOC  [en]  a 15%
+[  639.9s] DICH  mức giảm khoảng 15%
+[  640.6s] GOC  [en]  drop in error rates
+[  640.9s] DICH  tỷ lệ lỗi
+[  641.6s] GOC  [en]  since then.
+[  641.9s] DICH  kể từ đó.
+[  642.5s] GOC  [en]  However,
+[  642.7s] DICH  Tuy nhiên,
+[  643.6s] GOC  [en]  there is one open
+[  643.7s] DICH  có một vấn đề
+[  644.5s] GOC  [en]  issue.
+[  644.7s] DICH  đang mở.
+[  645.5s] GOC  [en]  The payment service
+[  645.7s] DICH  Dịch vụ thanh toán
+[  646.6s] GOC  [en]  still times out
+[  646.9s] DICH  vẫn bị hết thời gian
+[  647.5s] GOC  [en]  under heavy load,
+[  647.7s] DICH  khi tải nặng,
+[  648.5s] GOC  [en]  roughly once
+[  648.7s] DICH  khoảng một lần
+[  649.6s] GOC  [en]  every 200
+[  649.7s] DICH  mỗi 200 yêu cầu.
+[  650.6s] GOC  [en]  requests.
+[  651.6s] GOC  [en]  I would like to
+[  651.9s] DICH  Tôi muốn đề
+[  652.7s] GOC  [en]  propose that we delay the
+[  652.9s] DICH  xuất rằng chúng ta nên
+[  653.7s] GOC  [en]  next release by one
+[  654.0s] DICH  hoãn bản phát hành tiếp
+[  654.6s] GOC  [en]  week so
+[  654.9s] DICH  theo một tuần
+[  655.7s] GOC  [en]  the team can finish the
+[  655.9s] DICH  để nhóm có thể
+[  656.7s] GOC  [en]  fix properly.
+[  656.9s] DICH  hoàn thành việc sửa lỗi
+[  657.8s] GOC  [en]  Does
+[  658.2s] DICH  đúng cách. Có
+[  658.5s] GOC  [en]  anyone have
+[  658.7s] DICH  ai có lo ngại
+[  659.5s] GOC  [en]  concerns about that
+[  659.7s] DICH  gì về mốc thời gian
+[  892.4s] GOC  [en]  timeline? Good
+[  892.7s] DICH  đó không? Chào
+[  893.3s] GOC  [en]  morning, everyone.
+[  893.7s] DICH  buổi sáng mọi người.
+[  894.3s] GOC  [en]  Thanks for
+[  894.7s] DICH  Cảm ơn các bạn
+[  895.4s] GOC  [en]  joining today's call.
+[  895.7s] DICH  đã tham gia cuộc gọi hôm nay.
+[  896.7s] GOC  [en]  Let's
+[  897.0s] DICH  Hãy
+[  897.7s] GOC  [en]  start with the
+[  898.0s] DICH  bắt đầu với tình hình
+[  898.6s] GOC  [en]  deployment status.
+[  898.9s] DICH  triển khai.
+[  899.9s] GOC  [en]  The new release
+[  900.2s] DICH  Bản phát hành mới
+[  901.0s] GOC  [en]  went out on
+[  901.2s] DICH  đã được tung ra vào
+[  902.0s] GOC  [en]  Tuesday and we have
+[  902.2s] DICH  thứ Ba và chúng ta
+[  903.0s] GOC  [en]  seen about a
+[  903.2s] DICH  đã thấy mức giảm khoảng
+[  903.9s] GOC  [en]  15% drop in
+[  904.2s] DICH  15%
+[  905.0s] GOC  [en]  error rates since then.
+[  905.2s] DICH  tỷ lệ lỗi kể từ đó.
+[  906.0s] GOC  [en]  However,
+[  906.2s] DICH  Tuy nhiên,
+[  907.0s] GOC  [en]  there
+[  907.2s] DICH  có một
+[  908.1s] GOC  [en]  is one open issue.
+[  908.2s] DICH  vấn đề đang mở.
+[  909.2s] GOC  [en]  The payment
+[  909.5s] DICH  Dịch vụ
+[  910.2s] GOC  [en]  service still times
+[  910.5s] DICH  thanh toán vẫn bị
+[  911.2s] GOC  [en]  out under heavy
+[  911.4s] DICH  hết thời gian khi tải
+[  912.3s] GOC  [en]  load,
+[  912.5s] DICH  nặng, khoảng
+[  913.2s] GOC  [en]  roughly once every
+[  913.4s] DICH  một lần mỗi 200
+[  914.2s] GOC  [en]  200 requests.
+[  914.5s] DICH  yêu cầu.
+[  915.4s] GOC  [en]  I would like to
+[  915.7s] DICH  Tôi muốn
+[  916.5s] GOC  [en]  propose that we
+[  916.7s] DICH  đề xuất rằng chúng ta
+[  917.5s] GOC  [en]  delay the next
+[  917.7s] DICH  nên hoãn bản phát
+[  918.5s] GOC  [en]  release by one week
+[  918.7s] DICH  hành tiếp theo một tuần
+[  919.4s] GOC  [en]  so the
+[  919.7s] DICH  để nhóm
+[  920.5s] GOC  [en]  team can finish the
+[  920.8s] DICH  có thể hoàn thành việc
+[  921.5s] GOC  [en]  fix properly.
+[  921.7s] DICH  sửa lỗi đúng cách.
+[  922.9s] GOC  [en]  Does anyone
+[  923.2s] DICH  Có ai
+[  923.9s] GOC  [en]  have concerns about
+[  924.2s] DICH  có lo ngại gì về
+[  924.9s] GOC  [en]  that timeline?
+[  925.2s] DICH  mốc thời gian đó không?
+[1,148.7s] *** goAway *** phien #2 song 540.6s roi nhan goAway, timeLeft=50s
+[1,198.7s] server dong phien #2: 1008 PolicyViolation — Connection aborted because the client failed to close the connection after receiving a GoAway signal once the session durat
+[1,198.7s] phien #2 ket thuc sau 590.6s (WS CloseReceived)
+
+---- KET QUA 1,200.8s ----
+so phien         : 2
+tuoi tho tung phien: 608.1s, 590.6s
+goAway           : 3
+phien #1 song 540.7s roi nhan goAway, timeLeft=50s
+            phien #1 song 558.1s roi nhan goAway, timeLeft=50s
+            phien #2 song 540.6s roi nhan goAway, timeLeft=50s
+ho khi noi lai    : 0.21s
+resumption handle: 90
+loopback         : 460,281,600 byte
+cong chan lai    : 26,652,800 byte = tiet kiem 86.8%
+gui len API      : 4,067,200 byte (198 KB/phut, 11.6 MB/gio)
+audio dich ve    : 55,800,000 byte (1,162.5s tieng)
+luot goc / dich  : 122 / 120
