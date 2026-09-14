@@ -2773,7 +2773,15 @@ public sealed class ReconnectPolicy
         closeReason.Contains("1011", StringComparison.Ordinal)
         || closeReason.Contains("exhausted", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Gọi sau mỗi lần mở phiên thành công.</summary>
+    /// <summary>
+    /// Gọi khi server đã CHẤP NHẬN cấu hình (<c>setupComplete</c>), không phải khi vừa bắt tay xong.
+    /// </summary>
+    /// <remarks>
+    /// Bắt tay WebSocket thành công mới chỉ chứng minh mạng thông. Xoá bộ đếm ngay lúc đó thì
+    /// một lỗi giao thức dai dẳng — như <c>1007 InvalidPayloadData</c> đã gặp thật ở spike khi
+    /// đặt sai chỗ hai trường transcription — sẽ mở được phiên rồi đóng ngay mỗi vòng, bộ đếm
+    /// về 0 mỗi vòng, và app nối lại vô hạn mà không bao giờ báo cho người dùng biết là hỏng.
+    /// </remarks>
     public void Reset() => _failures = 0;
 
     public bool ShouldRetry(string closeReason)
@@ -2918,12 +2926,16 @@ public sealed class TranslateEngine
         var chunk = new byte[LiveMessages.ChunkBytes];
         var stopwatch = Stopwatch.StartNew();
 
-        _source.Start();
-        _sink.Start();
-        Log(stopwatch, $"bắt {_source.DeviceName} → phát {_sink.DeviceName}");
-
         try
         {
+            // Start() nằm TRONG try: nếu _sink.Start() ném mà _source.Start() đã chạy xong thì
+            // không có finally nào gọi Stop(), và CABLE Input cứ thế ghi âm mãi sau khi app đã
+            // bỏ cuộc. NAudio ném MmException khi thiết bị bận — không phải giả thuyết.
+            // Stop() trên thứ chưa Start() là vô hại ở NAudio (cả hai đều kiểm trạng thái trước).
+            _source.Start();
+            _sink.Start();
+            Log(stopwatch, $"bắt {_source.DeviceName} → phát {_sink.DeviceName}");
+
             while (!ct.IsCancellationRequested)
             {
                 LiveSession session;
@@ -2949,11 +2961,10 @@ public sealed class TranslateEngine
                     continue;
                 }
 
-                policy.Reset();
                 clock.SessionOpened(stopwatch.Elapsed);
                 _status("Đang dịch");
 
-                var receiving = PumpReceiveAsync(session, clock, stopwatch, ct);
+                var receiving = PumpReceiveAsync(session, clock, policy, stopwatch, ct);
                 await PumpSendAsync(session, clock, gate, pacer, chunk, stopwatch, ct)
                     .ConfigureAwait(false);
 
@@ -3053,11 +3064,21 @@ public sealed class TranslateEngine
     }
 
     private async Task PumpReceiveAsync(LiveSession session, SessionClock clock,
-                                        Stopwatch stopwatch, CancellationToken ct)
+                                        ReconnectPolicy policy, Stopwatch stopwatch,
+                                        CancellationToken ct)
     {
         await foreach (var ev in session.ReceiveAsync(ct).ConfigureAwait(false))
         {
-            if (ev.SetupComplete) Log(stopwatch, "phiên sẵn sàng");
+            if (ev.SetupComplete)
+            {
+                // Xoá bộ đếm hỏng Ở ĐÂY chứ không phải lúc bắt tay xong: bắt tay thành công mới
+                // chỉ chứng minh mạng thông, còn setupComplete mới chứng minh server CHẤP NHẬN
+                // cấu hình của ta. Xoá sớm thì một lỗi giao thức dai dẳng — như 1007
+                // InvalidPayloadData đã gặp thật ở spike — sẽ đưa bộ đếm về 0 mỗi vòng và app
+                // nối lại vô hạn, người dùng không bao giờ được báo là hỏng.
+                policy.Reset();
+                Log(stopwatch, "phiên sẵn sàng");
+            }
 
             if (ev.GoAwayTimeLeft is not null)
             {
