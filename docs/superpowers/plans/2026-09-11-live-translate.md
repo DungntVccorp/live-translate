@@ -22,6 +22,11 @@
 - TFM `net8.0-windows10.0.19041.0` cho **mọi** csproj mới.
 - **Không thêm NuGet package nào ngoài NAudio 2.2.1.** WebSocket và JSON đều nằm trong BCL.
 - `apiKey` **không bao giờ** được ghi ra log, ra màn hình, hay vào thông điệp lỗi.
+- **Không bao giờ `git add -A` trần.** Luôn giới hạn đường dẫn:
+  `git add -A -- src tests docs VirtualMicTts.sln`. Lý do không phải lý thuyết: ở lần chạy đầu,
+  `git add -A` đã quét một thư mục `..claude/` lạc trong repo — **hai** dấu chấm, nên luật
+  `.claude/` trong `.gitignore` không bắt được — và commit luôn một file chứa token vào lịch sử
+  nhánh. Luật ignore đã được vá, nhưng đường dẫn giới hạn là lớp chặn thứ hai.
 - Hằng số đo được, dùng nguyên văn, không làm tròn lại: chunk **3200 byte**, vào **16000 Hz**,
   ra **24000 Hz**, ngân sách nhịp **32000 byte/giây**, xoay phiên **510 giây**.
 
@@ -182,7 +187,7 @@ Nếu có, nghĩa là ai đó sửa namespace hoặc `using` — hoàn tác ph�
 - [ ] **Step 8: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "refactor: tach VirtualMicTts.Audio thanh thu vien dung chung
 
 Namespace giu nguyen VirtualMicTts.Audio nen khong file .cs nao bi sua noi dung.
@@ -505,7 +510,7 @@ Expected: `Failed: 0`. Tổng test = **168 + 11 = 179**.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "feat: dung project LiveTranslate va EnergyGate
 
 Cong nang luong la loi chu khong phai toi uu: VB-CABLE bom silence full rate
@@ -811,7 +816,7 @@ Expected: `Failed: 0`. Tổng test = **179 + 7 + 6 = 192**.
 - [ ] **Step 8: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "feat: WirePacer va SessionClock
 
 WirePacer: ngan sach 32000 byte/giay theo dong ho thuc. Chan nhip bang muc day
@@ -1279,7 +1284,7 @@ Expected: `Failed: 0`. Tổng test = **192 + 20 = 212**.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "feat: LiveMessages, toan bo giao thuc day Gemini Live
 
 Tap trung mot cho vi model dang preview: ten model va hinh dang cau hinh deu
@@ -1816,7 +1821,7 @@ Expected: `Failed: 0`. Tổng test = **212 + 14 + 8 = 234**.
 - [ ] **Step 9: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "feat: cau hinh LiveTranslate va hai luat kiem chan loi da biet
 
 - hai deviceMatch tro cung mot thiet bi bi tu choi: ban dich se tu quay vao dau
@@ -2265,7 +2270,7 @@ phân biệt.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "feat: tang am thanh, hai giao dien va hai hien thuc
 
 IAudioChunkSource/IAudioSink la ngoai le co chu y voi nguyen tac khong tao giao
@@ -2532,7 +2537,7 @@ Expected: `Failed: 0`. Tổng test = **234 + 5 = 239**.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "feat: LiveSession, mot phien WebSocket toi Gemini Live
 
 Ba diem deu la bai hoc tu spike:
@@ -3058,7 +3063,7 @@ Expected: 0 error, 0 warning, `Failed: 0`, tổng **249**.
 - [ ] **Step 8: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "feat: ReconnectPolicy, TranscriptLog va TranslateEngine
 
 ReconnectPolicy: het quota (1011 / exhausted) thi DUNG HAN. Noi lai vong lap o
@@ -3384,7 +3389,7 @@ Rồi **Kiểm tra thiết bị**: hộp thoại phải cho byte > 0 trên `CABL
 - [ ] **Step 5: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "feat: TrayApp va noi day LiveTranslate
 
 Hai phep kiem khong duoc bo:
@@ -3458,7 +3463,7 @@ của phần mềm thật thuộc về đó.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add -A
+git add -A -- src tests docs VirtualMicTts.sln
 git commit -m "docs: ghi ket qua kiem chung dau-cuoi vao spec
 
 Chay that hon 12 phut, vuot moc xoay phien 510s. Bon tieu chi nghiem thu:
