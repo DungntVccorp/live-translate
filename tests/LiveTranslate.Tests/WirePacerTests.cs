@@ -1,0 +1,81 @@
+using LiveTranslate.Core;
+using Xunit;
+
+namespace LiveTranslate.Tests;
+
+public class WirePacerTests
+{
+    private const int Chunk = 3200;   // 100ms @ 16kHz mono 16-bit
+
+    [Fact]
+    public void Luc_bat_dau_chua_duoc_san_xuat_gi()
+    {
+        var pacer = new WirePacer();
+        Assert.False(pacer.MayProduce(TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void Sau_100ms_duoc_san_xuat_dung_mot_chunk()
+    {
+        var pacer = new WirePacer();
+        Assert.True(pacer.MayProduce(TimeSpan.FromMilliseconds(100)));
+        pacer.Produced(Chunk);
+        Assert.False(pacer.MayProduce(TimeSpan.FromMilliseconds(100)));
+    }
+
+    [Fact]
+    public void Thoi_gian_troi_tiep_thi_lai_duoc_san_xuat()
+    {
+        var pacer = new WirePacer();
+        pacer.Produced(Chunk);
+        Assert.False(pacer.MayProduce(TimeSpan.FromMilliseconds(100)));
+        Assert.True(pacer.MayProduce(TimeSpan.FromMilliseconds(200)));
+    }
+
+    [Fact]
+    public void Khong_cho_chay_nhanh_hon_real_time_du_goi_lien_tuc()
+    {
+        // Đây chính là kịch bản đã đốt quota: vòng lặp gọi liên tục, không ai chặn.
+        var pacer = new WirePacer();
+        var now = TimeSpan.FromSeconds(1);
+        var sent = 0;
+        while (pacer.MayProduce(now) && sent < 1000)
+        {
+            pacer.Produced(Chunk);
+            sent++;
+        }
+        // 1 giây audio = 32000 byte = đúng 10 chunk. Không hơn một cái nào.
+        Assert.Equal(10, sent);
+    }
+
+    [Fact]
+    public void San_xuat_het_ngan_sach_roi_thi_phai_cho_dong_ho_duoi_kip()
+    {
+        var pacer = new WirePacer();
+        pacer.Produced(WirePacer.BytesPerSecond);   // đã gửi đủ 1 giây audio
+
+        Assert.False(pacer.MayProduce(TimeSpan.FromSeconds(1)));
+        Assert.False(pacer.MayProduce(TimeSpan.FromMilliseconds(1050)));
+        Assert.True(pacer.MayProduce(TimeSpan.FromMilliseconds(1150)));
+    }
+
+    [Fact]
+    public void San_xuat_vuot_ngan_sach_khong_lam_hong_phep_tinh()
+    {
+        // Không có đường nào trong app làm điều này, nhưng nếu có thì bộ đếm phải khoá cho tới
+        // khi đồng hồ đuổi kịp, chứ không được lật dấu rồi mở cổng bừa.
+        var pacer = new WirePacer();
+        pacer.Produced(WirePacer.BytesPerSecond * 5);   // 5 giây audio ở thời điểm 1 giây
+
+        Assert.False(pacer.MayProduce(TimeSpan.FromSeconds(1)));
+        Assert.False(pacer.MayProduce(TimeSpan.FromSeconds(5)));
+        Assert.True(pacer.MayProduce(TimeSpan.FromSeconds(6)));
+    }
+
+    [Fact]
+    public void Ngan_sach_dung_32000_byte_moi_giay()
+    {
+        // Khoá hằng số: 16000 Hz × 2 byte. Sai chỗ này là sai toàn bộ chi phí.
+        Assert.Equal(32000, WirePacer.BytesPerSecond);
+    }
+}
