@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <ProjectReference Include="..\VirtualMicTts.Audio\VirtualMicTts.Audio.csproj" />
   </ItemGroup>
 
   <ItemGroup>
