@@ -545,7 +545,7 @@ trả về khi client không tự đóng sau `goAway`.
 - Consumes: (không có)
 - Produces:
   - `LiveTranslate.Core.WirePacer`: `const int BytesPerSecond = 32000`,
-    `bool MayProduce(TimeSpan elapsed)`, `void Produced(int bytes)`, `long Backlog(TimeSpan elapsed)`
+    `bool MayProduce(TimeSpan elapsed)`, `void Produced(int bytes)`
   - `LiveTranslate.Core.SessionClock`: `SessionClock(TimeSpan rotateAfter)`,
     `void SessionOpened(TimeSpan now)`, `void GoAwayReceived()`, `bool ShouldRotate(TimeSpan now)`
 
@@ -604,19 +604,27 @@ public class WirePacerTests
     }
 
     [Fact]
-    public void Sau_ho_thi_duoc_day_bu_dung_phan_ton_dong()
+    public void San_xuat_het_ngan_sach_roi_thi_phai_cho_dong_ho_duoi_kip()
     {
-        // Hở khi xoay phiên: 1 giây không gửi gì, sau đó phải đẩy bù đủ 1 giây audio.
         var pacer = new WirePacer();
-        Assert.Equal(WirePacer.BytesPerSecond, pacer.Backlog(TimeSpan.FromSeconds(1)));
+        pacer.Produced(WirePacer.BytesPerSecond);   // đã gửi đủ 1 giây audio
+
+        Assert.False(pacer.MayProduce(TimeSpan.FromSeconds(1)));
+        Assert.False(pacer.MayProduce(TimeSpan.FromMilliseconds(1050)));
+        Assert.True(pacer.MayProduce(TimeSpan.FromMilliseconds(1150)));
     }
 
     [Fact]
-    public void Ton_dong_khong_bao_gio_am()
+    public void San_xuat_vuot_ngan_sach_khong_lam_hong_phep_tinh()
     {
+        // Không có đường nào trong app làm điều này, nhưng nếu có thì bộ đếm phải khoá cho tới
+        // khi đồng hồ đuổi kịp, chứ không được lật dấu rồi mở cổng bừa.
         var pacer = new WirePacer();
-        pacer.Produced(WirePacer.BytesPerSecond * 5);
-        Assert.Equal(0, pacer.Backlog(TimeSpan.FromSeconds(1)));
+        pacer.Produced(WirePacer.BytesPerSecond * 5);   // 5 giây audio ở thời điểm 1 giây
+
+        Assert.False(pacer.MayProduce(TimeSpan.FromSeconds(1)));
+        Assert.False(pacer.MayProduce(TimeSpan.FromSeconds(5)));
+        Assert.True(pacer.MayProduce(TimeSpan.FromSeconds(6)));
     }
 
     [Fact]
@@ -666,9 +674,6 @@ public sealed class WirePacer
     public bool MayProduce(TimeSpan elapsed) => _produced < Due(elapsed);
 
     public void Produced(int bytes) => _produced += bytes;
-
-    /// <summary>Số byte lẽ ra đã phải gửi tính đến giờ mà chưa gửi. Không bao giờ âm.</summary>
-    public long Backlog(TimeSpan elapsed) => Math.Max(0, Due(elapsed) - _produced);
 
     private static long Due(TimeSpan elapsed) => (long)(elapsed.TotalSeconds * BytesPerSecond);
 }
@@ -3005,6 +3010,8 @@ public sealed class TranslateEngine
     {
         await foreach (var ev in session.ReceiveAsync(ct).ConfigureAwait(false))
         {
+            if (ev.SetupComplete) Log(stopwatch, "phiên sẵn sàng");
+
             if (ev.GoAwayTimeLeft is not null)
             {
                 // Lưới an toàn. Ở cấu hình mặc định ta đã xoay ở 510s nên không bao giờ tới đây.
