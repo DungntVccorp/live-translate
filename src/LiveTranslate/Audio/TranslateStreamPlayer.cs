@@ -24,6 +24,7 @@ public sealed class TranslateStreamPlayer : IAudioSink
     private readonly BufferedWaveProvider _buffer;
     private readonly WasapiOut _player;
     private readonly IWaveProvider _adapted;
+    private volatile Exception? _fault;
     private bool _disposed;
 
     public TranslateStreamPlayer(MMDevice device)
@@ -32,6 +33,11 @@ public sealed class TranslateStreamPlayer : IAudioSink
 
         _buffer = new BufferedWaveProvider(new WaveFormat(LiveMessages.BackRate, 16, 1))
         {
+            // Tường minh chứ không dựa vào mặc định của thư viện: ReadFully = false thì khoảng
+            // hở 0,83 giây lúc xoay phiên sẽ kết thúc luồng và người dùng mất tiếng cả buổi còn
+            // lại. Mặc định hiện tại đúng là true, nhưng đó là chi tiết của NAudio chứ không
+            // phải lời hứa với ta.
+            ReadFully = true,
             DiscardOnBufferOverflow = true,
             BufferDuration = TimeSpan.FromSeconds(BufferSeconds),
         };
@@ -47,14 +53,28 @@ public sealed class TranslateStreamPlayer : IAudioSink
         _adapted = new MediaFoundationWaveFormatAdapter().Adapt(_buffer, mix);
 
         _player = new WasapiOut(_device, AudioClientShareMode.Shared, useEventSync: false, LatencyMs);
+
+        // Rút tai nghe giữa cuộc họp thì WasapiOut ăn AUDCLNT_E_DEVICE_INVALIDATED và chết ở
+        // đây, không ném ra chỗ đang Write. Không bắt lấy thì Write cứ nhét vào một buffer
+        // không bao giờ được rút ra, engine vẫn gửi audio lên và vẫn trả tiền cho nó, còn khay
+        // hệ thống vẫn ghi "Đang dịch". Cùng mẫu với AudioRouter của app TTS.
+        _player.PlaybackStopped += (_, e) => { if (e.Exception is not null) _fault = e.Exception; };
+
         _player.Init(_adapted);
     }
 
     public string DeviceName => _device.FriendlyName;
 
+    public Exception? Fault => _fault;
+
     public void Start() => _player.Play();
 
-    public void Stop() => _player.Stop();
+    public void Stop()
+    {
+        // Xem chú thích cùng chỗ ở LoopbackSource.Stop().
+        if (_disposed) return;
+        _player.Stop();
+    }
 
     public void Write(byte[] pcm24k) => _buffer.AddSamples(pcm24k, 0, pcm24k.Length);
 

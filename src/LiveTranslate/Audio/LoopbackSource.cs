@@ -19,6 +19,7 @@ public sealed class LoopbackSource : IAudioChunkSource
     private readonly WasapiLoopbackCapture _capture;
     private readonly BufferedWaveProvider _buffer;
     private readonly MediaFoundationResampler _resampler;
+    private volatile Exception? _fault;
     private bool _disposed;
 
     public LoopbackSource(MMDevice device)
@@ -43,6 +44,10 @@ public sealed class LoopbackSource : IAudioChunkSource
 
         _capture.DataAvailable += (_, e) => _buffer.AddSamples(e.Buffer, 0, e.BytesRecorded);
 
+        // NAudio báo thiết bị chết qua đây chứ không ném ra chỗ đang đọc. Không bắt lấy thì
+        // capture dừng lặng lẽ, còn Read vẫn trả đủ 3200 byte silence mãi mãi vì ReadFully.
+        _capture.RecordingStopped += (_, e) => { if (e.Exception is not null) _fault = e.Exception; };
+
         _resampler = new MediaFoundationResampler(_buffer, new WaveFormat(LiveMessages.WireRate, 16, 1))
         {
             ResamplerQuality = 60,
@@ -51,9 +56,17 @@ public sealed class LoopbackSource : IAudioChunkSource
 
     public string DeviceName => _device.FriendlyName;
 
+    public Exception? Fault => _fault;
+
     public void Start() => _capture.StartRecording();
 
-    public void Stop() => _capture.StopRecording();
+    public void Stop()
+    {
+        // TrayApp.Stop() hết hạn chờ 5 giây thì dispose trước, rồi finally của engine mới gọi
+        // Stop(). NAudio chịu được, nhưng nói thẳng ý định ở đây rẻ hơn là để người sau đi tra.
+        if (_disposed) return;
+        _capture.StopRecording();
+    }
 
     public int Read(byte[] chunk) => _resampler.Read(chunk, 0, chunk.Length);
 

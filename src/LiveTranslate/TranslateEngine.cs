@@ -38,6 +38,16 @@ public sealed class TranslateEngine
         _status = status;
     }
 
+    /// <summary>
+    /// Vì sao engine tự dừng, hoặc null nếu nó dừng vì người dùng bấm Tắt.
+    /// </summary>
+    /// <remarks>
+    /// Người dùng đang NGHE chứ không nhìn khay hệ thống. Không có chỗ này thì hết quota hay
+    /// nối lại thất bại chỉ biểu hiện thành "tự nhiên hết tiếng", và phản xạ tự nhiên là bấm
+    /// Bật lại — mở phiên mới trên đúng cái key vừa hết quota.
+    /// </remarks>
+    public string? FailureReason { get; private set; }
+
     public async Task RunAsync(CancellationToken ct)
     {
         var clock = new SessionClock(TimeSpan.FromSeconds(_settings.RotateAfterSeconds));
@@ -79,7 +89,7 @@ public sealed class TranslateEngine
                         return;
                     }
                     Log(stopwatch, $"mở phiên hỏng, thử lại: {ex.Message}");
-                    await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                    await Task.Delay(Backoff(policy.ConsecutiveFailures), ct).ConfigureAwait(false);
                     continue;
                 }
 
@@ -87,7 +97,7 @@ public sealed class TranslateEngine
                 _status("Đang dịch");
 
                 var receiving = PumpReceiveAsync(session, clock, policy, stopwatch, ct);
-                await PumpSendAsync(session, clock, gate, pacer, chunk, stopwatch, ct)
+                await PumpSendAsync(session, clock, gate, pacer, chunk, receiving, stopwatch, ct)
                     .ConfigureAwait(false);
 
                 // Đóng TRƯỚC, chờ vòng nhận SAU. CloseOutputAsync trả về ngay nên vòng nhận
@@ -115,6 +125,24 @@ public sealed class TranslateEngine
 
                 if (ct.IsCancellationRequested) break;
 
+                // Thiết bị chết thì xoay phiên hay nối lại đều vô nghĩa: WasapiOut gắn cứng vào
+                // MMDevice đã chết, cắm lại cũng không cứu được. Phải dừng và nói ra.
+                var deviceFault = _source.Fault ?? _sink.Fault;
+                if (deviceFault is not null)
+                {
+                    Fail(stopwatch, $"thiết bị âm thanh đã ngắt: {deviceFault.Message}");
+                    return;
+                }
+
+                // Hỏi luật chí mạng TRƯỚC khi hỏi xoay phiên. Ngược lại thì một close 1011 rơi
+                // đúng lúc cờ goAway đang bật sẽ bị nhánh xoay phiên nuốt mất, và app mở phiên
+                // mới trên một key đã hết quota — đúng vòng lặp mà luật này sinh ra để chặn.
+                if (ReconnectPolicy.IsFatal(reason))
+                {
+                    Fail(stopwatch, "hết quota, đã dừng. Kiểm tra hạn mức của API key.");
+                    return;
+                }
+
                 if (clock.ShouldRotate(stopwatch.Elapsed))
                 {
                     Log(stopwatch, "xoay sang phiên mới");
@@ -130,7 +158,7 @@ public sealed class TranslateEngine
                 }
 
                 Log(stopwatch, $"phiên đứt ({reason}), nối lại");
-                await Task.Delay(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                await Task.Delay(Backoff(policy.ConsecutiveFailures), ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -141,17 +169,24 @@ public sealed class TranslateEngine
         {
             _source.Stop();
             _sink.Stop();
-            _status("Đã tắt");
+
+            // Không ghi đè trạng thái lỗi. Fail() vừa đặt "Lỗi: ..." và finally chạy ngay sau
+            // đó vài mili-giây; vô điều kiện thì dòng lỗi bị xoá trước khi ai kịp đọc.
+            if (FailureReason is null) _status("Đã tắt");
         }
     }
 
     private async Task PumpSendAsync(LiveSession session, SessionClock clock, EnergyGate gate,
-                                     WirePacer pacer, byte[] chunk, Stopwatch stopwatch,
-                                     CancellationToken ct)
+                                     WirePacer pacer, byte[] chunk, Task receiving,
+                                     Stopwatch stopwatch, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested
                && session.State == WebSocketState.Open
-               && !clock.ShouldRotate(stopwatch.Elapsed))
+               && !clock.ShouldRotate(stopwatch.Elapsed)
+               && _source.Fault is null && _sink.Fault is null
+               // Vòng nhận chết sớm (ổ đĩa đầy khi ghi transcript, payload hỏng) thì gửi tiếp chỉ
+               // là đốt tiền: không audio về, không transcript, tới tận lần xoay phiên sau.
+               && !receiving.IsCompleted)
         {
             // Đồng hồ thực, KHÔNG phải mức đầy của buffer. Xem remarks của WirePacer.
             if (!pacer.MayProduce(stopwatch.Elapsed))
@@ -225,6 +260,15 @@ public sealed class TranslateEngine
     private string? ReadHandle() { lock (_handleGate) return _resumeHandle; }
     private void WriteHandle(string value) { lock (_handleGate) _resumeHandle = value; }
 
+    /// <summary>Chờ lâu dần giữa các lần thử lại: 1, 2, 4, 8, 16 giây.</summary>
+    /// <remarks>
+    /// Chờ phẳng 1 giây × 5 lần nghĩa là bỏ cuộc sau ~4 giây. Một lần WiFi chuyển access point
+    /// là 10-30 giây, nên chờ phẳng biến một cái chớp mắt của mạng thành mất cả buổi họp.
+    /// Luỹ thừa trải cùng số lần thử đó ra ~31 giây.
+    /// </remarks>
+    private static TimeSpan Backoff(int consecutiveFailures) =>
+        TimeSpan.FromSeconds(1 << Math.Clamp(consecutiveFailures - 1, 0, 4));
+
     private void Log(Stopwatch stopwatch, string text) =>
         _log.Line(string.Format(CultureInfo.InvariantCulture,
                                 "[{0,8:N1}s] {1}", stopwatch.Elapsed.TotalSeconds, text));
@@ -232,6 +276,7 @@ public sealed class TranslateEngine
     private void Fail(Stopwatch stopwatch, string text)
     {
         Log(stopwatch, text);
+        FailureReason = text;
         _status("Lỗi: " + text);
     }
 }

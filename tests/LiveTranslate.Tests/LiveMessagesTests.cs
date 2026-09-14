@@ -121,6 +121,9 @@ public class LiveMessagesTests
     public void Parse_doc_duoc_goAway_kem_timeLeft()
     {
         // Đo được: timeLeft luôn về dưới dạng CHUỖI "50s", không phải số.
+        //
+        // JSON dưới đây được DỰNG LẠI theo hình dạng đã quan sát, không phải frame thô bắt
+        // được: spike ghi log ở mức thông điệp chứ không lưu frame. Xem spec §8.
         var ev = LiveMessages.Parse("""{"goAway":{"timeLeft":"50s"}}""");
         Assert.Equal("50s", ev.GoAwayTimeLeft);
     }
@@ -129,6 +132,8 @@ public class LiveMessagesTests
     public void Parse_doc_duoc_goAway_khong_kem_timeLeft()
     {
         // Vẫn phải nhận ra là có goAway, vì đó mới là tín hiệu cần hành động.
+        //
+        // Cũng là JSON DỰNG LẠI chứ không phải frame bắt được — xem spec §8.
         var ev = LiveMessages.Parse("""{"goAway":{}}""");
         Assert.NotNull(ev.GoAwayTimeLeft);
     }

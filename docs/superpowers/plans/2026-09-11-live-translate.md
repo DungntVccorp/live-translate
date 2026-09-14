@@ -2,6 +2,16 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **ĐÃ THỰC HIỆN XONG — và vòng review cuối nhánh đã sửa code vượt quá tài liệu này.**
+> Review cuối tìm ra ba lỗi chặn trong chính các khối code mẫu ở dưới, đều cùng một hình dạng:
+> app hỏng đúng như thiết kế dự liệu rồi không nói cho ai biết. Bản sửa nằm ở commit
+> `fix: them tang quan sat cho loi thiet bi, het quota va mat mang` và **không** được chép ngược
+> vào các khối code dưới đây.
+>
+> Vì vậy: **đọc code thật và đặc tả, đừng đọc các khối code trong tài liệu này như hiện trạng.**
+> Đặc tả mục 7 mô tả hành vi xử lý lỗi sau cùng. Tài liệu này giữ lại nguyên trạng vì lập luận
+> "vì sao" của nó vẫn đúng, chỉ phần "viết gì" là đã cũ ở vài chỗ.
+
 **Goal:** Một exe riêng bắt âm thanh cuộc họp trên `CABLE Input`, dịch trực tiếp sang tiếng Việt qua Gemini Live API, phát ra tai nghe — sống sót qua cuộc họp dài hơn trần phiên 10 phút của API mà không mất tiếng và không trả tiền cho sự im lặng.
 
 **Architecture:** Tách lớp bọc NAudio dùng chung ra thư viện riêng, rồi dựng `LiveTranslate.exe` độc lập. Bốn lớp thuần logic (`EnergyGate`, `WirePacer`, `SessionClock`, `LiveMessages`) mang toàn bộ quyết định và được test kín; bốn lớp mỏng chạm phần cứng và WebSocket thì không unit-test mà kiểm bằng chẩn đoán tại chỗ. `TranslateEngine` chỉ nhìn thấy `IAudioChunkSource` và `IAudioSink`, không bao giờ nhìn thấy tên thiết bị — đó là điều kiện để chiều dịch thứ hai sau này chỉ phải thêm hai hiện thực.

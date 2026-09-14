@@ -20,7 +20,24 @@ public sealed class WirePacer
 
     private long _produced;
 
-    public bool MayProduce(TimeSpan elapsed) => _produced < Due(elapsed);
+    /// <summary>
+    /// Đã được phép sản xuất thêm chưa. Có tác dụng phụ: kẹp trần phần tín dụng tích luỹ.
+    /// </summary>
+    /// <remarks>
+    /// Trần tín dụng là bắt buộc. Không kẹp thì sau một khoảng hở dài — mạng treo, xoay phiên
+    /// chậm — việc đầu tiên phiên mới làm là đẩy cả phần tồn đọng lên dây trong một hơi, đúng
+    /// cách đã ăn <c>1011 Resource exhausted</c> ở spike. Cho phép bù tối đa 2 giây: đủ để nuốt
+    /// khoảng hở 0,83 giây lúc xoay phiên, không đủ để thành một cú dồn.
+    /// </remarks>
+    public bool MayProduce(TimeSpan elapsed)
+    {
+        var due = Due(elapsed);
+
+        var floor = due - 2 * BytesPerSecond;
+        if (_produced < floor) _produced = floor;
+
+        return _produced < due;
+    }
 
     public void Produced(int bytes) => _produced += bytes;
 

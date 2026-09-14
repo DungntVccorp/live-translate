@@ -351,12 +351,26 @@ vòng lặp phản hồi, phải chặn ở cấu hình chứ không để ngư�
 
 | Tình huống | Xử lý |
 |---|---|
-| WS đứt bất ngờ | nối lại bằng handle mới nhất, backoff 1s; quá 5 lần liên tiếp thì tắt và báo tray |
+| WS đứt bất ngờ | nối lại bằng handle mới nhất, **backoff luỹ thừa 1-2-4-8-16s**; quá 5 lần liên tiếp thì tắt và báo tray |
 | `1011 Resource exhausted` | **dừng hẳn**, báo rõ. Nối lại vòng lặp chỉ đốt thêm quota |
 | `1008 PolicyViolation` | ghi log là bug của ta — 3.3 lẽ ra đã ngăn nó |
 | Thiếu `apiKey` | báo lúc bấm Bật, không crash, không ghi key ra log |
 | Không thấy thiết bị | báo kèm danh sách thiết bị đang hoạt động |
 | Hai deviceMatch trùng nhau | từ chối bật, xem mục 6 |
+| Thiết bị âm thanh ngắt giữa chừng | dừng hẳn và báo. `WasapiOut` gắn cứng vào `MMDevice` đã chết nên cắm lại không cứu được |
+
+**"Báo" nghĩa là gì.** Mọi dòng trong bảng trên nói "báo" đều phải hiện **hộp thoại**, không chỉ
+đổi chữ tooltip ở khay hệ thống. Người dùng đang *nghe* chứ không nhìn khay, nên một lỗi chỉ đổi
+tooltip là một lỗi không được báo. Cụ thể: `TranslateEngine.FailureReason` giữ lý do dừng, khối
+`finally` **không** được ghi đè trạng thái lỗi bằng "Đã tắt", và `TrayApp.Finished` đọc lý do đó
+rồi hiện hộp thoại. Đường này bắt cả hai kiểu hỏng: `Task` fault, và engine tự dừng có chủ đích
+qua `Fail()` — kiểu thứ hai kết thúc *bình thường* nên không có ngoại lệ nào để mà bắt.
+
+**Ngân sách thời gian khi mất mạng — điểm còn để ngỏ.** Điều kiện bỏ cuộc hiện đếm *số lần hỏng
+liên tiếp* (5), không phải *thời gian hỏng liên tiếp*. Với backoff luỹ thừa thì 5 lần trải ra
+khoảng 31 giây. Một lần WiFi chuyển access point là 10-30 giây nên thường sống sót, nhưng VPN
+nối lại chậm thì vẫn có thể mất cả buổi. Đổi sang hạn thời gian (ví dụ 60 giây hỏng liên tục) là
+thay đổi hình dạng của luật, cần quyết định riêng.
 
 ## 8. Kiểm thử
 

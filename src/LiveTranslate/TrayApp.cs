@@ -22,6 +22,7 @@ public sealed class TrayApp : IDisposable
     private TranscriptLog? _log;
     private LoopbackSource? _source;
     private TranslateStreamPlayer? _sink;
+    private TranslateEngine? _engine;
     private bool _disposed;
 
     public TrayApp(string settingsPath)
@@ -117,9 +118,11 @@ public sealed class TrayApp : IDisposable
             _sink = new TranslateStreamPlayer(outputDevice);
             _log = TranscriptLog.Create(_logDirectory, DateTime.Now);
 
-            var engine = new TranslateEngine(_settings, _source, _sink, _log, SetStatus);
+            // Giữ engine lại chứ không để nó là biến cục bộ: Finished phải đọc được
+            // FailureReason để biết engine tự chết vì lý do gì.
+            _engine = new TranslateEngine(_settings, _source, _sink, _log, SetStatus);
             _cancel = new CancellationTokenSource();
-            _running = engine.RunAsync(_cancel.Token);
+            _running = _engine.RunAsync(_cancel.Token);
         }
         catch (Exception ex)
         {
@@ -162,10 +165,24 @@ public sealed class TrayApp : IDisposable
         // chiếu chứ không chỉ kiểm null: một lần chạy cũ không được dọn nhầm lần chạy mới.
         if (!ReferenceEquals(_running, started)) return;
 
-        if (done.Exception is not null)
-            Warn($"Dịch đã dừng vì lỗi.\n\n{done.Exception.GetBaseException().Message}");
+        // Hai đường hỏng khác nhau. Task fault là ngoại lệ không ai bắt; còn engine tự dừng có
+        // chủ đích qua Fail() — hết quota, nối lại thất bại, thiết bị ngắt — thì kết thúc BÌNH
+        // THƯỜNG nên done.Exception là null. Phải đọc FailureReason TRƯỚC Stop(), vì Stop() gọi
+        // Cleanup() và Cleanup() bỏ _engine đi.
+        var reason = done.Exception is not null
+            ? done.Exception.GetBaseException().Message
+            : _engine?.FailureReason;
 
         Stop();
+
+        // Sau Stop(), vì Stop() vừa đặt lại nhãn và trạng thái thành "Đã tắt". Thứ cuối cùng
+        // người dùng nhìn thấy phải là lý do hỏng — họ đang NGHE chứ không nhìn khay hệ thống,
+        // nên nếu chỉ đổi tooltip thì coi như không báo gì.
+        if (reason is not null)
+        {
+            SetStatus("Lỗi: " + reason);
+            Warn($"Dịch đã dừng.\n\n{reason}");
+        }
     }
 
     private void Stop()
@@ -195,6 +212,7 @@ public sealed class TrayApp : IDisposable
         _sink = null;
         _log?.Dispose();
         _log = null;
+        _engine = null;
     }
 
     private void Reload()
@@ -220,6 +238,14 @@ public sealed class TrayApp : IDisposable
 
     private void CheckDevices()
     {
+        if (Running)
+        {
+            // Phép đo mở một client loopback THỨ HAI trên đúng endpoint mà LoopbackSource đang
+            // giữ, và nó khoá thread UI 8 giây. Đang dịch thì không được đụng vào.
+            Warn("Đang dịch dở. Tắt dịch trước rồi mới kiểm tra thiết bị.");
+            return;
+        }
+
         using var enumerator = new MMDeviceEnumerator();
         var device = DeviceLookup.FindRender(enumerator, _settings.CaptureDeviceMatch);
 
