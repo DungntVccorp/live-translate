@@ -24,7 +24,15 @@ public sealed class ReconnectPolicy
         closeReason.Contains("1011", StringComparison.Ordinal)
         || closeReason.Contains("exhausted", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Gọi sau mỗi lần mở phiên thành công.</summary>
+    /// <summary>
+    /// Gọi khi server đã CHẤP NHẬN cấu hình (<c>setupComplete</c>), không phải khi vừa bắt tay xong.
+    /// </summary>
+    /// <remarks>
+    /// Bắt tay WebSocket thành công mới chỉ chứng minh mạng thông. Xoá bộ đếm ngay lúc đó thì
+    /// một lỗi giao thức dai dẳng — như <c>1007 InvalidPayloadData</c> đã gặp thật ở spike khi
+    /// đặt sai chỗ hai trường transcription — sẽ mở được phiên rồi đóng ngay mỗi vòng, bộ đếm
+    /// về 0 mỗi vòng, và app nối lại vô hạn mà không bao giờ báo cho người dùng biết là hỏng.
+    /// </remarks>
     public void Reset() => _failures = 0;
 
     public bool ShouldRetry(string closeReason)
