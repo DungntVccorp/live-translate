@@ -19,6 +19,9 @@
 - Mọi text hiển thị cho người dùng và mọi comment trong code: **tiếng Việt có dấu đầy đủ**.
 - Thông điệp commit: **ASCII không dấu** (quy ước có chủ ý của dự án, xem `git log`).
 - Test framework: xUnit 2.9.2 + **fake viết tay**. Không thêm thư viện mock/assertion nào.
+- Các đoạn test trong kế hoạch này **lược bỏ `using Xunit;`**. Thêm nó vào là đúng và cần
+  thiết — `ImplicitUsings` không bao gồm xUnit. Việc thêm đó không tính là lệch khỏi kế hoạch,
+  nhưng vẫn phải khai trong báo cáo.
 - TFM `net8.0-windows10.0.19041.0` cho **mọi** csproj mới.
 - **Không thêm NuGet package nào ngoài NAudio 2.2.1.** WebSocket và JSON đều nằm trong BCL.
 - `apiKey` **không bao giờ** được ghi ra log, ra màn hình, hay vào thông điệp lỗi.
@@ -1086,7 +1089,11 @@ public class LiveMessagesTests
     {
         // Lớp thuần nói thật về dữ liệu hỏng. LiveSession mới là chỗ quyết định rằng
         // một frame hỏng không được giết cả phiên họp.
-        Assert.Throws<JsonException>(() => LiveMessages.Parse("{khong phai json"));
+        //
+        // ThrowsAny chứ KHÔNG phải Throws: JsonDocument.Parse ném JsonReaderException, một
+        // kiểu con internal của JsonException, mà Assert.Throws<T> của xUnit đòi khớp kiểu
+        // CHÍNH XÁC. Dùng Throws ở đây thì test đỏ dù code đúng.
+        Assert.ThrowsAny<JsonException>(() => LiveMessages.Parse("{khong phai json"));
     }
 }
 ```
@@ -1283,7 +1290,7 @@ public static class LiveMessages
 dotnet test --nologo -v q
 ```
 
-Expected: `Failed: 0`. Tổng test = **192 + 20 = 212**.
+Expected: `Failed: 0`. Tổng test = **192 + 21 = 213**.
 
 - [ ] **Step 5: Commit**
 
@@ -1820,7 +1827,7 @@ Create `src/LiveTranslate/settings.json`:
 dotnet test --nologo -v q
 ```
 
-Expected: `Failed: 0`. Tổng test = **212 + 14 + 8 = 234**.
+Expected: `Failed: 0`. Tổng test = **213 + 14 + 8 = 235**.
 
 - [ ] **Step 9: Commit**
 
@@ -2247,7 +2254,7 @@ dotnet build --nologo -v q
 dotnet test --nologo -v q
 ```
 
-Expected: 0 error, và test vẫn **234** (task này không thêm test — nó là tầng phần cứng).
+Expected: 0 error, và test vẫn **235** (task này không thêm test — nó là tầng phần cứng).
 
 Rồi chạy tay hai lần. **Phép đo 1, không phát gì vào cable:**
 
@@ -2536,7 +2543,7 @@ public sealed class LiveSession : IAsyncDisposable
 dotnet test --nologo -v q
 ```
 
-Expected: `Failed: 0`. Tổng test = **234 + 5 = 239**.
+Expected: `Failed: 0`. Tổng test = **235 + 5 = 240**.
 
 - [ ] **Step 5: Commit**
 
@@ -2837,7 +2844,7 @@ public sealed class TranscriptLog : IDisposable
 dotnet test --nologo -v q
 ```
 
-Expected: `Failed: 0`. Tổng test = **239 + 7 + 3 = 249**.
+Expected: `Failed: 0`. Tổng test = **240 + 7 + 3 = 250**.
 
 - [ ] **Step 6: Hiện thực `TranslateEngine`**
 
@@ -3062,7 +3069,7 @@ public sealed class TranslateEngine
 dotnet build --nologo -v q && dotnet test --nologo -v q
 ```
 
-Expected: 0 error, 0 warning, `Failed: 0`, tổng **249**.
+Expected: 0 error, 0 warning, `Failed: 0`, tổng **250**.
 
 - [ ] **Step 8: Commit**
 
@@ -3373,7 +3380,7 @@ Thêm `using System.IO;` nếu trình biên dịch đòi (ImplicitUsings thườ
 dotnet build --nologo -v q && dotnet test --nologo -v q
 ```
 
-Expected: 0 error, 0 warning, `Failed: 0`, tổng **249**. Task này không thêm test — nó là vỏ UI.
+Expected: 0 error, 0 warning, `Failed: 0`, tổng **250**. Task này không thêm test — nó là vỏ UI.
 
 - [ ] **Step 4: Kiểm tay ba đường từ chối**
 
@@ -3520,6 +3527,6 @@ làm mà không đưa code. Mọi bước viết code đều có khối code đ�
 `SettingsLoader.FromJson`/`.Load`, `DeviceLookup.FindRender`/`.ActiveRenderNames`,
 `DeviceProbe.Measure`, `ProbeResult` bốn trường — tất cả khớp giữa nơi định nghĩa và nơi dùng.
 
-**Số test cộng dồn:** 168 → 179 (T2) → 192 (T3) → 212 (T4) → 234 (T5) → 239 (T7) → 249 (T8).
+**Số test cộng dồn:** 168 → 179 (T2) → 192 (T3) → 213 (T4) → 235 (T5) → 240 (T7) → 250 (T8).
 Task 1, 6, 9, 10 không thêm test, và mỗi task đều nói rõ vì sao.
 
