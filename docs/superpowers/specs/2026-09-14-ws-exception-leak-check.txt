@@ -1,0 +1,27 @@
+Do ngay 2026-09-14 tren .NET 8: thong diep ngoai le cua ClientWebSocket.ConnectAsync
+co nhet query string (tuc apiKey) vao hay khong. Key dung trong phep do la KEY GIA.
+Spike bo di, nguon nam ngoai repo (scratchpad). Ket luan o spec muc 9 y 5.
+
+=== wss://127.0.0.1:1/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=<KEY>
+[ex.Message] CO_KEY=False CO_QUERY=False
+    noi dung: Unable to connect to the remote server
+[ex.ToString()] CO_KEY=False CO_QUERY=False
+[inner.Message] CO_KEY=False CO_QUERY=False
+    noi dung: No connection could be made because the target machine actively refused it. (127.0.0.1:1)
+[inner.Message] CO_KEY=False CO_QUERY=False
+    noi dung: No connection could be made because the target machine actively refused it.
+
+=== wss://khong-ton-tai-that-8a7d6f5e.invalid/ws?key=<KEY>
+[ex.Message] CO_KEY=False CO_QUERY=False
+    noi dung: Unable to connect to the remote server
+[ex.ToString()] CO_KEY=False CO_QUERY=False
+[inner.Message] CO_KEY=False CO_QUERY=False
+    noi dung: No such host is known. (khong-ton-tai-that-8a7d6f5e.invalid:443)
+[inner.Message] CO_KEY=False CO_QUERY=False
+    noi dung: No such host is known.
+
+=== wss://generativelanguage.googleapis.com/duong-dan-sai-hoan-toan?key=<KEY>
+[ex.Message] CO_KEY=False CO_QUERY=False
+    noi dung: The server returned status code '404' when status code '101' was expected.
+[ex.ToString()] CO_KEY=False CO_QUERY=False
+

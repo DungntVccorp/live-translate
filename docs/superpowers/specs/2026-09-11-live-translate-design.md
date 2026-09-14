@@ -393,6 +393,13 @@ một lần chạy tay dài hơn 10 phút để thấy ít nhất một lần xo
    tuyệt đối. Cuộc họp thật có sàn nhiễu; ngưỡng có thể phải nâng.
 4. **Chiều về ~172 MB/giờ không lọc được.** Chưa phải vấn đề trên mạng có dây, có thể là vấn đề
    trên 4G.
+5. **apiKey nằm trong query string của URL WebSocket — đã đo là không rò qua ngoại lệ.** Vì
+   `BuildUrl` nhét key vào `?key=`, mọi ngoại lệ trồi lên từ `ClientWebSocket.ConnectAsync` đều
+   là chỗ key có thể lọt ra log. Đo ngày 2026-09-14 trên .NET 8, ba kiểu hỏng thật sự xảy ra —
+   bị từ chối kết nối, DNS thất bại, và host thật trả 404 thay vì 101 — kết quả: `ex.Message`,
+   `ex.ToString()` và mọi `InnerException.Message` đều KHÔNG chứa key lẫn chuỗi `?key=`. .NET
+   chỉ nói tới host:port. Rủi ro còn lại là nếu một bản .NET sau này đổi cách dựng thông điệp;
+   nghi ngờ thì đo lại bằng key giả chứ đừng suy đoán.
 
 ## 10. Mở rộng hai chiều (v2, chưa làm)
 
