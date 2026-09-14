@@ -22,8 +22,9 @@ Máy đã có sẵn hai mảnh ghép: VB-CABLE (yêu cầu của app micro ảo)
 
 ### Ngoài phạm vi v1
 
-- **Chiều ngược** (tiếng Việt của người dùng → tiếng Anh vào micro ảo). Cần một phiên thứ hai
-  với `targetLanguageCode: "en"`; hạ tầng đã đủ, nhưng đó là một sản phẩm khác.
+- **Chiều ngược** (tiếng Việt của người dùng → tiếng Anh vào micro ảo). Đã khảo sát và có
+  đường đi rõ ràng — xem **mục 10** — nhưng cần cài thêm một cable độc lập, nên không nằm trong
+  v1. v1 **khoét sẵn hai chỗ trừu tượng** để chiều 2 không phải mổ lại lớp điều phối: xem 3.7.
 - **Cửa sổ phụ đề.** Transcript được API trả về miễn phí và v1 có ghi lại, nhưng chỉ vào file.
   Thêm cửa sổ sau này chỉ là gắn thêm người tiêu thụ vào dữ liệu đã chạy qua đúng chỗ.
 - **Nén ngữ cảnh** (`contextWindowCompression`). Xoay phiên chủ động đã giải quyết trần thời
@@ -44,10 +45,15 @@ Máy đã có sẵn hai mảnh ghép: VB-CABLE (yêu cầu của app micro ảo)
 | Biên độ khi không có gì phát | **0,0000 tuyệt đối** |
 | Biên độ khi TTS đọc | 0,9699 |
 | Loopback trên endpoint tai nghe khi rảnh | **không một sự kiện nào** (file WAV 58 byte, chỉ header) |
+| Render vào `CABLE Input`, bắt loopback trên `CABLE In 16ch` | **0,9699 — đúng bằng biên độ đo trực tiếp** |
 
-Phát hiện quan trọng nhất của cả spike nằm ở hai dòng cuối. VB-CABLE **giữ stream sống vĩnh
+Phát hiện quan trọng nhất của cả spike nằm ở dòng thứ năm. VB-CABLE **giữ stream sống vĩnh
 viễn** và bơm silence ở full rate, khác hẳn endpoint phần cứng vốn im hẳn khi rảnh. Mọi cơ
 chế tiết kiệm dựa trên "cable rảnh thì không có dữ liệu" đều không bao giờ kích hoạt.
+
+Dòng cuối trả lời một câu hỏi khác, dành cho mục 10: **`CABLE In 16ch` không phải sợi cable thứ
+hai.** Nó là cổng vào thứ hai của cùng một sợi — tín hiệu render vào `CABLE Input` hiện nguyên
+biên độ trên loopback của nó. Máy hiện chỉ có **một** đường ống ảo.
 
 ### 2.2 Vòng đời phiên
 
@@ -202,6 +208,25 @@ Vòng nhận chỉ thoát khi server đóng. Nếu `await` nó trước rồi m�
 nhau và tiến trình treo cho tới khi server tự abort — spike đã mắc đúng lỗi này và chạy quá
 giờ 4 phút. Thứ tự đúng: `CloseAsync` trước, `await` vòng nhận sau, kèm timeout 2s.
 
+### 3.7 Hai chỗ trừu tượng khoét sẵn cho chiều 2
+
+Chiều 2 (mục 10) dùng lại nguyên vẹn `EnergyGate`, `WirePacer`, `LiveMessages`, `SessionClock`,
+`LiveSession` và `TranslateEngine`. Đúng hai thứ khác nhau:
+
+| | Chiều 1 | Chiều 2 |
+|---|---|---|
+| Nguồn | `WasapiLoopbackCapture` trên `CABLE Input` | `WasapiCapture` trên micro thật |
+| Đích | `WasapiOut` ra tai nghe | `WasapiOut` ra `CABLE-A Input` |
+
+Nên v1 định nghĩa hai giao diện nhỏ ngay từ đầu, dù mỗi cái chỉ có một hiện thực:
+
+- `IAudioChunkSource` — `int Read(byte[] chunk)`, trả PCM 16kHz mono. `LoopbackSource` hiện thực.
+- `IAudioSink` — `void Write(byte[] pcm24k)`. `TranslateStreamPlayer` hiện thực.
+
+Đây là **ngoại lệ có chủ ý** với nguyên tắc không tạo giao diện cho một hiện thực. Hiện thực thứ
+hai đã biết chắc sẽ có, đã biết hình dạng, và tốn hai file. Không khoét thì `TranslateEngine` gắn
+cứng vào loopback và tai nghe, và chiều 2 phải mổ đúng lớp điều phối.
+
 ## 4. Giao thức dây
 
 Kiến thức dưới đây **trái tài liệu chính thức ở hai điểm** và mua được bằng lỗi server thật.
@@ -278,10 +303,14 @@ Model **chỉ nhận audio**. Không nhận text, không dùng tool được.
 
 | Lớp | Trách nhiệm |
 |---|---|
-| `LoopbackSource` | `WasapiLoopbackCapture` + buffer 10s + resample → 16kHz mono; `Read(chunk)` |
-| `TranslateStreamPlayer` | buffer 24kHz mono + adapter → mix format; một `WasapiOut` sống dài |
+| `LoopbackSource` : `IAudioChunkSource` | `WasapiLoopbackCapture` + buffer 10s + resample → 16kHz mono; `Read(chunk)` |
+| `TranslateStreamPlayer` : `IAudioSink` | buffer 24kHz mono + adapter → mix format; một `WasapiOut` sống dài |
 | `LiveSession` | `ClientWebSocket`: nối, setup, gửi chunk, vòng nhận, đóng đúng thứ tự |
 | `TranslateEngine` | điều phối: xoay phiên, bơm chunk, định tuyến audio và transcript |
+
+`TranslateEngine` chỉ nhìn thấy `IAudioChunkSource` và `IAudioSink`, không bao giờ nhìn thấy
+`WasapiLoopbackCapture` hay tên thiết bị — đó là điều kiện để chiều 2 (mục 10) chỉ phải thêm hai
+hiện thực chứ không phải sửa lớp điều phối. Xem 3.7.
 
 ### 5.3 Vỏ
 
@@ -364,3 +393,75 @@ một lần chạy tay dài hơn 10 phút để thấy ít nhất một lần xo
    tuyệt đối. Cuộc họp thật có sàn nhiễu; ngưỡng có thể phải nâng.
 4. **Chiều về ~172 MB/giờ không lọc được.** Chưa phải vấn đề trên mạng có dây, có thể là vấn đề
    trên 4G.
+
+## 10. Mở rộng hai chiều (v2, chưa làm)
+
+Chiều 2: giọng tiếng Việt của người dùng → tiếng Anh → micro của app họp.
+
+### 10.1 Điều kiện tiên quyết — phải có cable thứ hai
+
+Hai chiều tranh nhau đúng một sợi VB-CABLE:
+
+| Chiều | App họp cần | Ta cần sợi cable để |
+|---|---|---|
+| 1 | **loa ra** = `CABLE Input` | bắt loopback trên đó |
+| 2 | **mic vào** = `CABLE Output` | render tiếng Anh vào `CABLE Input` |
+
+`CABLE Input` đổ thẳng sang `CABLE Output`. Nếu app họp vừa phát ra vừa lấy mic từ cùng sợi thì
+tiếng người bên kia vọng ngược về chính họ; và tiếng Anh ta bơm vào sẽ bị chiều 1 bắt lại rồi
+dịch ngược sang tiếng Việt trong tai người dùng.
+
+`CABLE In 16ch` không cứu được — đo ở 2.1, nó là cổng vào thứ hai của cùng một sợi.
+**Phải cài VB-CABLE A+B của VB-Audio.** Đây là giới hạn định tuyến, không phải thứ code giải
+quyết được.
+
+```
+App họp loa ra ─▶ CABLE Input ─loopback─▶ [chiều 1] ─▶ Gemini(vi) ─▶ Headphones
+Micro thật ────────────capture─────────▶ [chiều 2] ─▶ Gemini(en) ─▶ CABLE-A Input
+                                                                          │
+                                        App họp mic ◀── CABLE-A Output ◀──┘
+```
+
+Mỗi chiều một sợi, không giẫm chân nhau. Chiều 1 bắt `CABLE Input` nên không nghe thấy gì của
+chiều 2 — không có vòng lặp.
+
+### 10.2 Quyết định
+
+1. **Push-to-talk.** Chỉ gửi khi người dùng chủ động giữ phím. Không dịch câu lẩm bẩm, không
+   dịch người ngồi cạnh, không dịch tiếng gõ phím. Tái dùng `KeyCombo` và `HotkeyListener` của
+   app TTS.
+2. **Phiên chiều 2 giữ ấm, không mở theo mỗi lần bấm.** Mở phiên mất 0,83s (đo ở 2.2); bấm rồi
+   mới mở thì cắt đầu mỗi câu. Cổng đặt ở tầng **gửi**, không ở tầng **kết nối**. Giá phải trả:
+   phiên rỗi vẫn tải xuống liên tục (2.3).
+3. **Chế độ bypass.** Một phím đưa thẳng micro thật sang `CABLE-A Input`, không qua Gemini. Đây
+   là đường thoát khi dịch hỏng: app họp chỉ nghe `CABLE-A Output` nên nếu chiều 2 chết mà không
+   có bypass thì người dùng **câm hoàn toàn**. Ta không điều khiển được app họp, nhưng điều khiển
+   được thứ chảy vào cable.
+4. **Nghe lại bản dịch của chính mình**, âm lượng thấp, qua tai nghe. Không có nó thì người dùng
+   không biết mình có đang được nghe hay không. An toàn vì chiều 1 bắt `CABLE Input` chứ không
+   bắt tai nghe.
+5. **Ngưỡng cổng tách riêng từng chiều.** Trên VB-CABLE im lặng là số 0 tuyệt đối (2.1); trên
+   micro thật có sàn nhiễu. Một con số dùng chung sẽ sai ở một trong hai chỗ. Với push-to-talk,
+   ngưỡng chiều 2 chỉ còn là lưới lọc phụ — phím mới là tín hiệu chính.
+
+### 10.3 Chi phí
+
+Hai phiên Live song song, mỗi phiên tự xoay mỗi 8:30. Suy từ 2.3:
+
+| | Gửi lên | Tải xuống |
+|---|---|---|
+| Chiều 1, mật độ nói ~50% | ~55 MB/giờ | ~172 MB/giờ |
+| Chiều 2, push-to-talk | thấp hơn nhiều, theo thời gian giữ phím | ~172 MB/giờ (phiên giữ ấm) |
+
+Chiều tải xuống **không lọc được** và không phụ thuộc push-to-talk: model stream audio suốt phiên
+kể cả khi không nhận gì. Tổng ~344 MB/giờ tải xuống là cái giá của việc giữ hai phiên ấm.
+
+### 10.4 Rủi ro riêng của chiều 2
+
+1. **Người dùng câm nếu chiều 2 chết** — giảm nhẹ bằng bypass (10.2.3), nhưng bypass phải được
+   kiểm bằng tay trước mỗi buổi quan trọng, không thể chỉ tin là nó chạy.
+2. **Độ trễ đổi lượt.** Người nghe nhận tiếng Anh chậm 1–2s so với lúc người dùng nói xong. Đây
+   là bản chất của phiên dịch, không sửa được bằng kỹ thuật; nhưng nó đổi cách hội thoại diễn ra
+   và cần nói trước với người trong họp.
+3. **Ngưỡng micro chưa đo.** Mọi phép đo trong tài liệu này dùng TTS nội bộ trên VB-CABLE. Chưa
+   có số nào từ micro thật trong phòng thật.
