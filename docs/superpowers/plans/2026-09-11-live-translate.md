@@ -3147,6 +3147,11 @@ Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>"
 
 ### Task 9: `TrayApp` và nối dây
 
+> **Task này KHÔNG chạy `LiveTranslate.exe`.** Sau khi nối dây, `Main` gọi `Application.Run()`
+> và tiến trình sống cho tới khi có người bấm **Thoát** ở khay hệ thống — chạy nó trong một
+> quy trình tự động là treo vĩnh viễn. Ba phép kiểm tay bằng hộp thoại đã chuyển sang Task 10
+> Step 1, nơi có người thật ngồi bấm. Task này dừng ở build + test + commit.
+
 Vỏ ngoài. Hai phép kiểm ở đây không được bỏ, vì chúng chặn hai cách hỏng mà người dùng sẽ
 không tự chẩn đoán được:
 
@@ -3434,22 +3439,7 @@ dotnet build --nologo -v q && dotnet test --nologo -v q
 
 Expected: 0 error, 0 warning, `Failed: 0`, tổng **250**. Task này không thêm test — nó là vỏ UI.
 
-- [ ] **Step 4: Kiểm tay ba đường từ chối**
-
-Chạy `LiveTranslate.exe`, biểu tượng hiện ở khay hệ thống. Kiểm ba hộp thoại từ chối **trước
-khi** kiểm đường chạy đúng — đây là những chỗ người dùng sẽ gặp thật:
-
-1. Với `settings.json` mặc định (apiKey rỗng) → bấm **Bật dịch**.
-   Expected: hộp thoại nhắc `apiKey` và đường dẫn lấy key. Không crash.
-2. Sửa `output.deviceMatch` thành `"Khong Co Thiet Bi Nao Ten The Nay"`, **Tải lại cấu hình**,
-   rồi **Bật dịch**.
-   Expected: hộp thoại liệt kê các thiết bị đang có.
-3. Sửa `capture.deviceMatch` và `output.deviceMatch` thành cùng `"CABLE Input"`, **Tải lại cấu hình**.
-   Expected: hộp thoại từ chối ngay lúc tải lại (Task 5 bắt ở tầng chuỗi), giữ nguyên cấu hình cũ.
-
-Rồi **Kiểm tra thiết bị**: hộp thoại phải cho byte > 0 trên `CABLE Input`.
-
-- [ ] **Step 5: Commit**
+- [ ] **Step 4: Commit**
 
 ```bash
 git add -A -- src tests docs VirtualMicTts.sln
@@ -3476,7 +3466,25 @@ phiên mà không mất tiếng**. Mốc đó ở giây 510, nên phép kiểm b
 
 **Files:** không sửa file nào. Task này chỉ chạy và quan sát.
 
-- [ ] **Step 1: Chuẩn bị**
+- [ ] **Step 1: Kiểm tay ba đường từ chối**
+
+Ba phép kiểm này vốn nằm ở cuối Task 9. Chúng phải chạy **trước** Step 2, vì phép kiểm thứ nhất
+đòi `apiKey` còn **rỗng**, mà Step 2 là lúc điền key thật vào.
+
+Chạy `LiveTranslate.exe`, biểu tượng hiện ở khay hệ thống. Kiểm ba hộp thoại từ chối **trước
+khi** kiểm đường chạy đúng — đây là những chỗ người dùng sẽ gặp thật:
+
+1. Với `settings.json` mặc định (apiKey rỗng) → bấm **Bật dịch**.
+   Expected: hộp thoại nhắc `apiKey` và đường dẫn lấy key. Không crash.
+2. Sửa `output.deviceMatch` thành `"Khong Co Thiet Bi Nao Ten The Nay"`, **Tải lại cấu hình**,
+   rồi **Bật dịch**.
+   Expected: hộp thoại liệt kê các thiết bị đang có.
+3. Sửa `capture.deviceMatch` và `output.deviceMatch` thành cùng `"CABLE Input"`, **Tải lại cấu hình**.
+   Expected: hộp thoại từ chối ngay lúc tải lại (Task 5 bắt ở tầng chuỗi), giữ nguyên cấu hình cũ.
+
+Rồi **Kiểm tra thiết bị**: hộp thoại phải cho byte > 0 trên `CABLE Input`.
+
+- [ ] **Step 2: Chuẩn bị**
 
 1. Điền `apiKey` thật vào `settings.json` **trong thư mục output** (`bin/Debug/...`), **không
    phải** file trong `src/`. File trong `src/` đi vào git và phải giữ `apiKey` rỗng.
@@ -3484,14 +3492,14 @@ phiên mà không mất tiếng**. Mốc đó ở giây 510, nên phép kiểm b
    (Settings → System → Sound → Volume mixer).
 3. Tai nghe vẫn là thiết bị phát mặc định.
 
-- [ ] **Step 2: Chạy 12 phút và quan sát**
+- [ ] **Step 3: Chạy 12 phút và quan sát**
 
 Bật app, bấm **Bật dịch**, để chạy ít nhất **12 phút** (mốc xoay phiên là 510 giây ≈ 8,5 phút,
 cần vượt qua nó và thấy phiên thứ hai chạy tiếp).
 
 Trong lúc chạy, nghe tai nghe: phải có giọng tiếng Việt dịch nội dung video.
 
-- [ ] **Step 3: Đọc log và đối chiếu bốn tiêu chí**
+- [ ] **Step 4: Đọc log và đối chiếu bốn tiêu chí**
 
 Mở **Mở thư mục log**, mở file mới nhất. Bốn tiêu chí nghiệm thu:
 
@@ -3512,18 +3520,18 @@ grep -c "PolicyViolation" logs/*.log       # phải = 0
 grep -c "goAway" logs/*.log                # phải = 0
 ```
 
-- [ ] **Step 4: Bấm Tắt dịch rồi Bật lại**
+- [ ] **Step 5: Bấm Tắt dịch rồi Bật lại**
 
 Expected: dừng trong vòng vài giây, không treo UI; bật lại tạo file log mới và dịch tiếp được.
 
-- [ ] **Step 5: Ghi kết quả vào spec**
+- [ ] **Step 6: Ghi kết quả vào spec**
 
 Modify `docs/superpowers/specs/2026-09-11-live-translate-design.md` — thêm vào cuối mục 2 một
 tiểu mục ghi lại số đo của lần chạy thật này: thời lượng, số lần xoay phiên, có/không
 `PolicyViolation`, và cảm nhận về độ trễ. Spec §2 là nơi chứa bằng chứng; lần chạy đầu tiên
 của phần mềm thật thuộc về đó.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add -A -- src tests docs VirtualMicTts.sln
