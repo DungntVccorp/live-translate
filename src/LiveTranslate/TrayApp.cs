@@ -103,16 +103,61 @@ public sealed class TrayApp : IDisposable
             return;
         }
 
-        _source = new LoopbackSource(captureDevice);
-        _sink = new TranslateStreamPlayer(outputDevice);
-        _log = TranscriptLog.Create(_logDirectory, DateTime.Now);
+        try
+        {
+            _source = new LoopbackSource(captureDevice);
+            _sink = new TranslateStreamPlayer(outputDevice);
+            _log = TranscriptLog.Create(_logDirectory, DateTime.Now);
 
-        var engine = new TranslateEngine(_settings, _source, _sink, _log, SetStatus);
-        _cancel = new CancellationTokenSource();
-        _running = engine.RunAsync(_cancel.Token);
+            var engine = new TranslateEngine(_settings, _source, _sink, _log, SetStatus);
+            _cancel = new CancellationTokenSource();
+            _running = engine.RunAsync(_cancel.Token);
+        }
+        catch (Exception ex)
+        {
+            // Dựng thiết bị là code ĐỒNG BỘ chạy thẳng trong trình xử lý sự kiện của menu.
+            // NAudio ném khi thiết bị đang bận hoặc vừa bị rút ra; không bắt ở đây thì ngoại lệ
+            // rơi thẳng vào message loop của WinForms và sập cả app — thay vì một hộp thoại như
+            // mọi đường từ chối khác ở trên.
+            //
+            // Thiết bị nào chưa kịp có lớp nào nhận quyền sở hữu thì phải tự trả lại ở đây.
+            if (_source is null) captureDevice.Dispose();
+            if (_sink is null) outputDevice.Dispose();
+            Cleanup();
+            Warn($"Không mở được thiết bị âm thanh.\n\n{ex.Message}");
+            return;
+        }
+
+        // Engine có thể tự dừng mà KHÔNG ai bấm nút: hết quota, hoặc nối lại thất bại đủ số lần
+        // (xem TranslateEngine.Fail). Khi đó Task kết thúc BÌNH THƯỜNG, không ném gì cả — nên nếu
+        // không theo dõi ở đây thì menu vẫn ghi "Tắt dịch" trong khi đã chết, và nguồn/đích/log
+        // không ai dọn. Task cũng có thể fault: RunAsync là async nên ngoại lệ đồng bộ bên trong
+        // nó bị gói vào Task chứ không ném ra chỗ gọi. Cả hai trường hợp đều về Finished.
+        var started = _running;
+        _ = started.ContinueWith(
+            t =>
+            {
+                if (_disposed) return;
+                try { _marshaller.BeginInvoke(() => Finished(started, t)); }
+                catch (ObjectDisposedException) { /* app đang thoát, không còn gì để cập nhật */ }
+            },
+            TaskScheduler.Default);
 
         _toggle.Text = "Tắt dịch";
         SetStatus("Đang dịch");
+    }
+
+    /// <summary>Một lần chạy tự kết thúc, không phải do người dùng bấm Tắt.</summary>
+    private void Finished(Task started, Task done)
+    {
+        // Người dùng đã bấm Tắt rồi thì Stop() dọn xong và đặt _running = null. So sánh tham
+        // chiếu chứ không chỉ kiểm null: một lần chạy cũ không được dọn nhầm lần chạy mới.
+        if (!ReferenceEquals(_running, started)) return;
+
+        if (done.Exception is not null)
+            Warn($"Dịch đã dừng vì lỗi.\n\n{done.Exception.GetBaseException().Message}");
+
+        Stop();
     }
 
     private void Stop()
@@ -123,6 +168,15 @@ public sealed class TrayApp : IDisposable
         try { _running?.Wait(TimeSpan.FromSeconds(5)); }
         catch (AggregateException) { /* huỷ giữa chừng là đường thoát bình thường */ }
 
+        Cleanup();
+
+        _toggle.Text = "Bật dịch";
+        SetStatus("Đã tắt");
+    }
+
+    /// <summary>Trả lại mọi thứ một lần chạy đã mượn. Gọi được nhiều lần, gọi được khi chưa mượn gì.</summary>
+    private void Cleanup()
+    {
         _running = null;
         _cancel?.Dispose();
         _cancel = null;
@@ -133,9 +187,6 @@ public sealed class TrayApp : IDisposable
         _sink = null;
         _log?.Dispose();
         _log = null;
-
-        _toggle.Text = "Bật dịch";
-        SetStatus("Đã tắt");
     }
 
     private void Reload()
@@ -224,6 +275,11 @@ public sealed class TrayApp : IDisposable
         _disposed = true;
 
         if (Running) Stop();
+
+        // Engine đã tự dừng mà Finished chưa kịp chạy thì Stop() ở trên không chạy, và nguồn/
+        // đích/log vẫn còn treo đó. Cleanup() gọi được cả khi chẳng còn gì để dọn.
+        Cleanup();
+
         _icon.Visible = false;
         _icon.Dispose();
         _marshaller.Dispose();
