@@ -2960,8 +2960,22 @@ public sealed class TranslateEngine
                 // Đóng TRƯỚC, chờ vòng nhận SAU. CloseOutputAsync trả về ngay nên vòng nhận
                 // nhận được frame Close và tự kết thúc — xem remarks của LiveSession.CloseAsync.
                 await session.CloseAsync(CancellationToken.None).ConfigureAwait(false);
-                await receiving.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None)
-                               .ConfigureAwait(false);
+                try
+                {
+                    await receiving.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None)
+                                   .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Hết 2 giây mà vòng nhận chưa dứt (server im), hoặc nó hỏng vì lý do khác.
+                    // Cả hai đều KHÔNG được giết cả buổi họp: bỏ nó lại rồi đi tiếp xuống phần
+                    // xoay phiên / nối lại ngay dưới.
+                    //
+                    // Không bắt ở đây thì TimeoutException trồi thẳng ra khỏi RunAsync, vì khối
+                    // catch ngoài cùng chỉ bắt OperationCanceledException. Mà đường này chạy ở
+                    // MỖI lần xoay phiên — 510 giây một lần, mỗi buổi họp hàng chục lần.
+                    Log(stopwatch, $"vòng nhận không dứt gọn: {ex.Message}");
+                }
 
                 var reason = session.CloseReason;
                 await session.DisposeAsync().ConfigureAwait(false);
