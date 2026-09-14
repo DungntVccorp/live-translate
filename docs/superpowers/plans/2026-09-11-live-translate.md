@@ -3242,6 +3242,14 @@ public sealed class TrayApp : IDisposable
 
     private void Start()
     {
+        // Lần chạy trước có thể đã TỰ chết (TranslateEngine.Fail: hết quota, hoặc nối lại thất
+        // bại đủ số lần) mà Finished chưa kịp chạy: Running thành false ngay khi Task hoàn tất,
+        // còn Finished phải đi vòng qua thread UI. Bấm nút đúng trong khoảng hở đó mà không dọn
+        // trước thì hai MMDevice, file log và CancellationTokenSource của lần cũ bị ghi đè mất
+        // tham chiếu — không ai dispose chúng nữa cho tới khi tắt app.
+        Cleanup();
+        _toggle.Text = "Bật dịch";
+
         var error = SettingsValidator.ValidateBeforeStart(_settings);
         if (error is not null)
         {
