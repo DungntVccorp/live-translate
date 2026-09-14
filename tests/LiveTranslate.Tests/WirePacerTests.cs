@@ -77,6 +77,27 @@ public class WirePacerTests
     }
 
     [Fact]
+    public void Ho_dai_thi_chi_duoc_bu_toi_da_hai_giay()
+    {
+        // Tín dụng tích luỹ phải có trần. Không có trần thì sau một khoảng hở dài — mạng treo,
+        // xoay phiên chậm — việc đầu tiên phiên mới làm là đẩy cả phần tồn đọng lên dây trong
+        // một hơi, đúng cách đã ăn 1011 Resource exhausted ở spike.
+        var pacer = new WirePacer();
+
+        // Mười giây trôi qua mà không sản xuất gì, rồi đẩy hết phần được phép ở mốc đó.
+        var mocMuoiGiay = TimeSpan.FromSeconds(10);
+        var daDay = 0;
+        while (pacer.MayProduce(mocMuoiGiay))
+        {
+            pacer.Produced(Chunk);
+            daDay += Chunk;
+        }
+
+        // Hai giây, không phải mười.
+        Assert.Equal(2 * WirePacer.BytesPerSecond, daDay);
+    }
+
+    [Fact]
     public void Ngan_sach_dung_32000_byte_moi_giay()
     {
         // Khoá hằng số: 16000 Hz × 2 byte. Sai chỗ này là sai toàn bộ chi phí.

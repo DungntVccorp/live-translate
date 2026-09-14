@@ -351,7 +351,7 @@ vòng lặp phản hồi, phải chặn ở cấu hình chứ không để ngư�
 
 | Tình huống | Xử lý |
 |---|---|
-| WS đứt bất ngờ | nối lại bằng handle mới nhất, **backoff luỹ thừa 1-2-4-8-16s**; quá 5 lần liên tiếp thì tắt và báo tray |
+| WS đứt bất ngờ | nối lại bằng handle mới nhất, **backoff luỹ thừa 1-2-4-8s**; quá 5 lần liên tiếp thì tắt và báo tray. Ngân sách thật: **~15 giây** |
 | `1011 Resource exhausted` | **dừng hẳn**, báo rõ. Nối lại vòng lặp chỉ đốt thêm quota |
 | `1008 PolicyViolation` | ghi log là bug của ta — 3.3 lẽ ra đã ngăn nó |
 | Thiếu `apiKey` | báo lúc bấm Bật, không crash, không ghi key ra log |
@@ -366,11 +366,20 @@ tooltip là một lỗi không được báo. Cụ thể: `TranslateEngine.Failu
 rồi hiện hộp thoại. Đường này bắt cả hai kiểu hỏng: `Task` fault, và engine tự dừng có chủ đích
 qua `Fail()` — kiểu thứ hai kết thúc *bình thường* nên không có ngoại lệ nào để mà bắt.
 
-**Ngân sách thời gian khi mất mạng — điểm còn để ngỏ.** Điều kiện bỏ cuộc hiện đếm *số lần hỏng
-liên tiếp* (5), không phải *thời gian hỏng liên tiếp*. Với backoff luỹ thừa thì 5 lần trải ra
-khoảng 31 giây. Một lần WiFi chuyển access point là 10-30 giây nên thường sống sót, nhưng VPN
-nối lại chậm thì vẫn có thể mất cả buổi. Đổi sang hạn thời gian (ví dụ 60 giây hỏng liên tục) là
-thay đổi hình dạng của luật, cần quyết định riêng.
+**Ngân sách thời gian khi mất mạng — điểm còn để ngỏ, và con số thật nhỏ hơn tưởng.** Điều kiện
+bỏ cuộc đếm *số lần hỏng liên tiếp* (5), không phải *thời gian hỏng liên tiếp*.
+
+Đếm cho đúng: `ShouldRetry` tăng bộ đếm **trước** khi so sánh (`++_failures < 5`), nên khi bộ
+đếm chạm 5 nó trả false và code rẽ thẳng sang `Fail()`. Nghĩa là `Backoff` chỉ bao giờ được gọi
+với 1, 2, 3, 4 — chuỗi chờ thật là 1+2+4+8 = **~15 giây**, không phải 31. Nấc 16 giây đã viết
+sẵn nhưng là code chết ở hằng số hiện tại.
+
+Một lần WiFi chuyển access point là 10-30 giây, nên 15 giây **có thể không đủ**. Hai đường sửa,
+cả hai đều cần quyết định của người dùng vì đây là con số nằm trong đặc tả:
+
+- Rẻ nhất: nâng `MaxConsecutiveFailures` từ 5 lên 6 → ngân sách thành ~31 giây, không đụng gì khác.
+- Đúng hình dạng hơn: đổi điều kiện bỏ cuộc từ *đếm lần* sang *hạn thời gian* (ví dụ 60 giây hỏng
+  liên tục). Thay đổi hình dạng của luật, kéo theo sửa `ReconnectPolicy` và test của nó.
 
 ## 8. Kiểm thử
 

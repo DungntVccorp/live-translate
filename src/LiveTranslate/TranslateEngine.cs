@@ -260,11 +260,17 @@ public sealed class TranslateEngine
     private string? ReadHandle() { lock (_handleGate) return _resumeHandle; }
     private void WriteHandle(string value) { lock (_handleGate) _resumeHandle = value; }
 
-    /// <summary>Chờ lâu dần giữa các lần thử lại: 1, 2, 4, 8, 16 giây.</summary>
+    /// <summary>Chờ lâu dần giữa các lần thử lại: 1, 2, 4, 8 giây.</summary>
     /// <remarks>
-    /// Chờ phẳng 1 giây × 5 lần nghĩa là bỏ cuộc sau ~4 giây. Một lần WiFi chuyển access point
-    /// là 10-30 giây, nên chờ phẳng biến một cái chớp mắt của mạng thành mất cả buổi họp.
-    /// Luỹ thừa trải cùng số lần thử đó ra ~31 giây.
+    /// Chờ phẳng 1 giây nghĩa là bỏ cuộc sau ~4 giây. Một lần WiFi chuyển access point là
+    /// 10-30 giây, nên chờ phẳng biến một cái chớp mắt của mạng thành mất cả buổi họp.
+    ///
+    /// Ngân sách THẬT là <b>~15 giây</b>, không phải 31. <c>ReconnectPolicy.ShouldRetry</c> tăng
+    /// bộ đếm TRƯỚC khi so sánh (<c>++_failures &lt; 5</c>), nên khi bộ đếm chạm 5 thì nó trả
+    /// false và code rẽ thẳng sang <c>Fail()</c> — <c>Backoff</c> chỉ bao giờ được gọi với 1, 2,
+    /// 3, 4. Nấc 16 giây ở đây là code chết với <c>MaxConsecutiveFailures = 5</c>; nó còn đó để
+    /// nâng hằng số kia lên 6 là ngân sách thành 31 giây mà không phải đụng gì khác.
+    /// Xem đặc tả mục 7, đoạn "ngân sách thời gian khi mất mạng".
     /// </remarks>
     private static TimeSpan Backoff(int consecutiveFailures) =>
         TimeSpan.FromSeconds(1 << Math.Clamp(consecutiveFailures - 1, 0, 4));
