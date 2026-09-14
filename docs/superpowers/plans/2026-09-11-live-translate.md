@@ -2193,6 +2193,7 @@ Modify `src/LiveTranslate/Program.cs` — thay toàn bộ nội dung:
 
 ```csharp
 using System.Globalization;
+using System.Text;
 using LiveTranslate.Audio;
 using NAudio.CoreAudioApi;
 
@@ -2229,20 +2230,33 @@ internal static class Program
         if (device is null)
         {
             var danhSach = string.Join("\n  ", DeviceLookup.ActiveRenderNames(enumerator));
-            MessageBox.Show($"Không tìm thấy thiết bị khớp \"{match}\".\n\nĐang có:\n  {danhSach}",
-                            "Kiểm tra thiết bị", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            WriteProbeResult($"Không tìm thấy thiết bị khớp \"{match}\".\n\nĐang có:\n  {danhSach}\n");
             return;
         }
 
         var result = DeviceProbe.Measure(device, TimeSpan.FromSeconds(seconds));
         device.Dispose();
 
-        MessageBox.Show(
-            $"Thiết bị   : {result.DeviceName}\n"
-            + $"Định dạng  : {result.Format}\n"
+        WriteProbeResult(
+            $"Thiết bị     : {result.DeviceName}\n"
+            + $"Định dạng    : {result.Format}\n"
             + $"Byte bắt được: {result.Bytes:N0} trong {seconds}s\n"
-            + $"Biên độ đỉnh : {result.Peak:N4}",
-            "Kiểm tra thiết bị", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            + $"Biên độ đỉnh : {result.Peak:N4}\n");
+    }
+
+    /// <summary>
+    /// Ghi ra file chứ KHÔNG hiện hộp thoại.
+    /// </summary>
+    /// <remarks>
+    /// Đây là đường chẩn đoán dòng lệnh: nó phải chạy xong và thoát mà không cần ai bấm nút,
+    /// nếu không thì script và quy trình tự động sẽ treo ở hộp thoại. Đường tương tác có hộp
+    /// thoại là menu "Kiểm tra thiết bị" trong khay hệ thống (Task 9), dùng chung
+    /// <c>DeviceProbe</c> nhưng khác chỗ hiển thị.
+    /// </remarks>
+    private static void WriteProbeResult(string text)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "probe-result.txt");
+        File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
     }
 }
 ```
@@ -2256,13 +2270,16 @@ dotnet test --nologo -v q
 
 Expected: 0 error, và test vẫn **235** (task này không thêm test — nó là tầng phần cứng).
 
-Rồi chạy tay hai lần. **Phép đo 1, không phát gì vào cable:**
+Rồi chạy hai lần. Mode `--probe` ghi ra file rồi tự thoát, không hiện hộp thoại nào — nên
+chạy được cả bằng script. **Phép đo 1, không phát gì vào cable:**
 
-```powershell
-& ".\src\LiveTranslate\bin\Debug\net8.0-windows10.0.19041.0\LiveTranslate.exe" --probe "CABLE Input" 12
+```bash
+EXE="src/LiveTranslate/bin/Debug/net8.0-windows10.0.19041.0/LiveTranslate.exe"
+"$EXE" --probe "CABLE Input" 12
+cat "src/LiveTranslate/bin/Debug/net8.0-windows10.0.19041.0/probe-result.txt"
 ```
 
-Expected trong hộp thoại:
+Expected trong `probe-result.txt`:
 - Định dạng: `32 bit IEEFloat: 48000Hz 2 channels`
 - Byte bắt được: **khoảng 4.600.000** — tức ~384.000 B/s, dòng chảy liên tục
 - Biên độ đỉnh: **0,0000**
