@@ -1,0 +1,29 @@
+namespace LiveTranslate.Config;
+
+/// <summary>
+/// Cấu hình đã nạp và đã kiểm, dạng phẳng. Hình dạng JSON lồng nằm ở <c>SettingsFile</c>.
+/// </summary>
+public sealed record AppSettings(
+    string ApiKey,
+    string TargetLanguageCode,
+    bool EchoTargetLanguage,
+    string CaptureDeviceMatch,
+    string OutputDeviceMatch,
+    float GateThreshold,
+    int GateHangoverMs,
+    int RotateAfterSeconds)
+{
+    /// <summary>
+    /// Giá trị mặc định, cũng là thứ được ship trong settings.json. Mọi hằng số ở đây đều là
+    /// số đo được trên máy đích, không phải số đoán.
+    /// </summary>
+    public static AppSettings Default { get; } = new(
+        ApiKey: "",
+        TargetLanguageCode: "vi",
+        EchoTargetLanguage: true,
+        CaptureDeviceMatch: "CABLE Input",
+        OutputDeviceMatch: "Headphones",
+        GateThreshold: 0.005f,
+        GateHangoverMs: 600,
+        RotateAfterSeconds: 510);
+}

@@ -1,0 +1,12 @@
+{
+  "apiKey": "",
+
+  "targetLanguageCode": "vi",
+  "echoTargetLanguage": true,
+
+  "capture": { "deviceMatch": "CABLE Input" },
+  "output":  { "deviceMatch": "Headphones" },
+
+  "gate":    { "threshold": 0.005, "hangoverMs": 600 },
+  "session": { "rotateAfterSeconds": 510 }
+}
