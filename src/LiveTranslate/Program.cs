@@ -18,9 +18,9 @@ internal static class Program
             return;
         }
 
-        // Task 9 thay chỗ này bằng phần nối dây thật.
-        MessageBox.Show("LiveTranslate chưa được nối dây. Xem Task 9 của kế hoạch.",
-                        "LiveTranslate", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        var settingsPath = Path.Combine(AppContext.BaseDirectory, "settings.json");
+        using var tray = new TrayApp(settingsPath);
+        Application.Run();
     }
 
     private static void RunProbe(string[] args)
