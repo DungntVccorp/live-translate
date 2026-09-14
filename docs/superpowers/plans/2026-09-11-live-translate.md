@@ -614,9 +614,13 @@ public class WirePacerTests
         var pacer = new WirePacer();
         pacer.Produced(WirePacer.BytesPerSecond);   // đã gửi đủ 1 giây audio
 
+        // Đúng mốc 1 giây: ngân sách vừa tiêu hết sạch, không còn gì để gửi.
         Assert.False(pacer.MayProduce(TimeSpan.FromSeconds(1)));
-        Assert.False(pacer.MayProduce(TimeSpan.FromMilliseconds(1050)));
-        Assert.True(pacer.MayProduce(TimeSpan.FromMilliseconds(1150)));
+
+        // Đồng hồ nhích 50ms là ngân sách mở lại ngay, dù 50ms chỉ đáng 1600 byte — chưa đầy
+        // một chunk. Đó là CÓ Ý: bộ đếm này tính theo byte chứ không theo chunk, vì engine gọi
+        // Produced(n) với số byte thật đọc được, không phải với một kích thước cố định.
+        Assert.True(pacer.MayProduce(TimeSpan.FromMilliseconds(1050)));
     }
 
     [Fact]
