@@ -314,11 +314,24 @@ hiện thực chứ không phải sửa lớp điều phối. Xem 3.7.
 
 ### 5.3 Vỏ
 
-`TrayApp` — menu: Bật/Tắt dịch · Kiểm tra thiết bị · Mở log · Tải lại cấu hình · Thoát.
+`TrayApp` — menu: Bật/Tắt dịch · **Bắt từ ▸** · **Phát ra ▸** · Kiểm tra thiết bị · Mở log ·
+Tải lại cấu hình · Thoát.
 `Program` — nạp cấu hình và nối dây.
 
 "Kiểm tra thiết bị" giữ lại đúng phép đo `probe` của spike: đếm byte loopback và biên độ đỉnh
 trong vài giây. Đây là công cụ chẩn đoán rẻ nhất cho mọi báo lỗi "không nghe thấy gì".
+
+**Hai submenu chọn thiết bị.** Cả hai liệt kê thiết bị *phát* — nghe ngược đời với "Bắt từ",
+nhưng đúng: ta bắt loopback, tức là bắt cái đang được phát ra một endpoint (3.1). Danh sách
+dựng lại mỗi lần mở menu, vì cắm tai nghe giữa cuộc họp là chuyện thường. Ba luật:
+
+- **Vá file, không ghi đè.** `SettingsWriter.PatchDeviceMatch` sửa đúng một trường trong cây
+  JSON. Tuần tự hoá `AppSettings` ngược ra file sẽ lặng lẽ xoá `apiKey` và mọi khoá bản này chưa
+  biết tới — người dùng mất key chỉ vì bấm đổi tai nghe.
+- **Thử nạp trước khi ghi.** Nạp là nơi luật chạy (ví dụ hai `deviceMatch` trùng nhau). Ghi
+  trước rồi mới biết bị từ chối thì file và cấu hình trong bộ nhớ lệch nhau, và lần khởi động
+  sau app không bật được mà không rõ vì sao.
+- **Đang dịch thì từ chối**, như "Tải lại cấu hình" và "Kiểm tra thiết bị".
 
 ### 5.4 Luồng
 

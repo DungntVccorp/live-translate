@@ -12,6 +12,8 @@ public sealed class TrayApp : IDisposable
     private readonly string _logDirectory;
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _toggle;
+    private readonly ToolStripMenuItem _captureMenu;
+    private readonly ToolStripMenuItem _outputMenu;
 
     /// <summary>Control ẩn chỉ để marshal lời gọi từ thread engine về thread UI.</summary>
     private readonly Control _marshaller = new();
@@ -37,9 +39,14 @@ public sealed class TrayApp : IDisposable
 
         _toggle = new ToolStripMenuItem("Bật dịch", null, (_, _) => Toggle());
 
+        _captureMenu = DeviceMenu("Bắt từ", "capture", () => _settings.CaptureDeviceMatch);
+        _outputMenu = DeviceMenu("Phát ra", "output", () => _settings.OutputDeviceMatch);
+
         var menu = new ContextMenuStrip();
         menu.Items.Add(_toggle);
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(_captureMenu);
+        menu.Items.Add(_outputMenu);
         menu.Items.Add(new ToolStripMenuItem("Kiểm tra thiết bị", null, (_, _) => CheckDevices()));
         menu.Items.Add(new ToolStripMenuItem("Mở thư mục log", null, (_, _) => OpenLogs()));
         menu.Items.Add(new ToolStripMenuItem("Tải lại cấu hình", null, (_, _) => Reload()));
@@ -58,6 +65,83 @@ public sealed class TrayApp : IDisposable
     }
 
     private bool Running => _running is { IsCompleted: false };
+
+    /// <summary>
+    /// Một submenu liệt kê thiết bị, dựng lại mỗi lần mở.
+    /// </summary>
+    /// <remarks>
+    /// Dựng lại chứ không dựng một lần lúc khởi động: người dùng cắm tai nghe vào giữa cuộc họp
+    /// là chuyện thường, và một danh sách đóng băng từ lúc mở app sẽ không có nó.
+    ///
+    /// Cả hai submenu đều liệt kê thiết bị PHÁT. Nghe ngược đời với "Bắt từ", nhưng đúng: ta bắt
+    /// loopback, tức là bắt cái đang được phát ra một endpoint — xem đặc tả mục 3.1.
+    /// </remarks>
+    private ToolStripMenuItem DeviceMenu(string title, string section, Func<string> current)
+    {
+        var parent = new ToolStripMenuItem(title);
+
+        // Phải có sẵn một mục thì WinForms mới vẽ mũi tên và mới bắn DropDownOpening.
+        parent.DropDownItems.Add(new ToolStripMenuItem("…") { Enabled = false });
+        parent.DropDownOpening += (_, _) => FillDeviceMenu(parent, section, current());
+
+        return parent;
+    }
+
+    private void FillDeviceMenu(ToolStripMenuItem parent, string section, string current)
+    {
+        parent.DropDownItems.Clear();
+
+        using var enumerator = new MMDeviceEnumerator();
+        foreach (var name in DeviceLookup.ActiveRenderNames(enumerator))
+        {
+            parent.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => PickDevice(section, name))
+            {
+                // So bằng Contains chứ không bằng nhau: deviceMatch là CHUỖI CON, đúng luật của
+                // DeviceMatcher. "Headphones" phải tích được ở "Headphones (AB13X USB Audio)".
+                Checked = name.Contains(current, StringComparison.OrdinalIgnoreCase),
+            });
+        }
+
+        if (parent.DropDownItems.Count == 0)
+            parent.DropDownItems.Add(new ToolStripMenuItem("(không có thiết bị nào)") { Enabled = false });
+    }
+
+    private void PickDevice(string section, string deviceName)
+    {
+        if (Running)
+        {
+            Warn("Đang dịch dở. Tắt dịch trước rồi mới đổi thiết bị.");
+            return;
+        }
+
+        string patched;
+        try
+        {
+            patched = SettingsWriter.PatchDeviceMatch(File.ReadAllText(_settingsPath), section, deviceName);
+
+            // Thử nạp TRƯỚC khi ghi. Nạp là nơi luật chạy — hai deviceMatch trùng nhau chẳng hạn.
+            // Ghi trước rồi mới biết bị từ chối thì file trên đĩa và cấu hình trong bộ nhớ lệch
+            // nhau, và lần khởi động sau app không bật được mà không rõ vì sao.
+            _ = SettingsLoader.FromJson(patched);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Warn($"Không đổi được thiết bị, giữ nguyên cấu hình cũ.\n\n{ex.Message}");
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(_settingsPath, patched);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Warn($"Không ghi được settings.json.\n\n{ex.Message}");
+            return;
+        }
+
+        Reload();
+    }
 
     private void Toggle()
     {
