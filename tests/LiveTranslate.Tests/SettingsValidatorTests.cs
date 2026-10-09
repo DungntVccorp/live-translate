@@ -31,6 +31,14 @@ public class SettingsValidatorTests
     }
 
     [Fact]
+    public void Model_rong_bi_tu_choi()
+    {
+        var error = SettingsValidator.Validate(Valid with { Model = "  " });
+        Assert.NotNull(error);
+        Assert.Contains("model", error);
+    }
+
+    [Fact]
     public void Hai_deviceMatch_giong_het_nhau_bi_tu_choi()
     {
         var error = SettingsValidator.Validate(

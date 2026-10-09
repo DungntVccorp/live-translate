@@ -349,6 +349,7 @@ Headphones ◀─ TranslateStreamPlayer ◀─ PCM 24kHz ◀──────�
 | Khoá | Mặc định | Ghi chú |
 |---|---|---|
 | `apiKey` | `""` | **rỗng khi ship**; không bao giờ ghi vào log |
+| `model` | `"models/gemini-3.5-live-translate-preview"` | xem ghi chú dưới bảng |
 | `targetLanguageCode` | `"vi"` | BCP-47 |
 | `echoTargetLanguage` | `true` | xem mục 4 |
 | `capture.deviceMatch` | `"CABLE Input"` | khớp chuỗi con |
@@ -359,6 +360,18 @@ Headphones ◀─ TranslateStreamPlayer ◀─ PCM 24kHz ◀──────�
 
 Từ chối bật nếu `capture.deviceMatch` và `output.deviceMatch` khớp cùng một thiết bị — đó là
 vòng lặp phản hồi, phải chặn ở cấu hình chứ không để người dùng tự phát hiện bằng tai.
+
+**Vì sao `model` là một chuỗi chứ không phải một danh sách chọn.** Tài liệu Live Translate của
+Google liệt kê **đúng một** model hỗ trợ `translationConfig`. Các live model khác
+(`gemini-2.5-flash-live-preview`, `gemini-3.1-flash-live-preview`) là model hội thoại audio
+chung: đưa `translationConfig` vào là server trả `1007 InvalidPayloadData` — đúng lỗi mà
+mục 4 đã ghi là tài liệu và hành vi thật trái nhau, mua bằng lần chạy thật.
+
+Nên một menu "chọn model" hôm nay chỉ có một mục, và danh sách đó tự hỏng mỗi khi Google ra bản
+mới. Cái đáng làm là để **đổi tên bằng tay trong `settings.json`**: đây là bản *preview*, tên
+chắc chắn đổi, và khi đó sửa một dòng thay vì build lại exe. Ta chỉ chặn `model` rỗng — không
+kiểm tra danh sách hợp lệ, vì không có danh sách để kiểm, và tên sai thì server trả lỗi ngay
+lúc bắt tay với đúng tên model trong thông điệp, rõ hơn bất kỳ thông điệp từ chối nào của ta.
 
 ## 7. Xử lý lỗi
 

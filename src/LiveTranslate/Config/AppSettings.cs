@@ -1,3 +1,5 @@
+using LiveTranslate.Core;
+
 namespace LiveTranslate.Config;
 
 /// <summary>
@@ -5,6 +7,7 @@ namespace LiveTranslate.Config;
 /// </summary>
 public sealed record AppSettings(
     string ApiKey,
+    string Model,
     string TargetLanguageCode,
     bool EchoTargetLanguage,
     string CaptureDeviceMatch,
@@ -19,6 +22,7 @@ public sealed record AppSettings(
     /// </summary>
     public static AppSettings Default { get; } = new(
         ApiKey: "",
+        Model: LiveMessages.DefaultModel,
         TargetLanguageCode: "vi",
         EchoTargetLanguage: true,
         CaptureDeviceMatch: "CABLE Input",

@@ -8,6 +8,7 @@ public class SettingsLoaderTests
     private const string Full = """
         {
           "apiKey": "key-cua-toi",
+          "model": "models/le-model-moi",
           "targetLanguageCode": "ja",
           "echoTargetLanguage": false,
           "capture": { "deviceMatch": "CABLE In 16ch" },
@@ -23,6 +24,7 @@ public class SettingsLoaderTests
         var s = SettingsLoader.FromJson(Full);
 
         Assert.Equal("key-cua-toi", s.ApiKey);
+        Assert.Equal("models/le-model-moi", s.Model);
         Assert.Equal("ja", s.TargetLanguageCode);
         Assert.False(s.EchoTargetLanguage);
         Assert.Equal("CABLE In 16ch", s.CaptureDeviceMatch);

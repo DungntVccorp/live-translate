@@ -16,6 +16,9 @@ public static class SettingsValidator
 
     public static string? Validate(AppSettings s)
     {
+        if (string.IsNullOrWhiteSpace(s.Model))
+            return "model không được để trống.";
+
         if (string.IsNullOrWhiteSpace(s.TargetLanguageCode))
             return "targetLanguageCode không được để trống.";
 

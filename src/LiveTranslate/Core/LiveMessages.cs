@@ -31,7 +31,17 @@ public sealed record ServerEvent
 /// </remarks>
 public static class LiveMessages
 {
-    public const string Model = "models/gemini-3.5-live-translate-preview";
+    /// <summary>
+    /// Tên model mặc định. Người dùng đổi được qua khoá <c>model</c> trong settings.json.
+    /// </summary>
+    /// <remarks>
+    /// Tên nằm ở đây vì nó là kiến thức giao thức, và đặc tả API nói chỉ có MỘT model hỗ trợ
+    /// <c>translationConfig</c>: các live model khác là model hội thoại audio chung, không có
+    /// trường đó và server trả 1007 InvalidPayloadData. Nên đây không phải một danh sách để
+    /// chọn — nó là tên của bản preview, và sẽ phải đổi khi Google đổi nó. Đó lý do nó nằm
+    /// trong settings.json: đổi tên không cần build lại exe.
+    /// </remarks>
+    public const string DefaultModel = "models/gemini-3.5-live-translate-preview";
 
     /// <summary>API bắt buộc: PCM 16-bit mono little-endian ở tần số này.</summary>
     public const int WireRate = 16000;
@@ -47,11 +57,12 @@ public static class LiveMessages
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    public static string Setup(string targetLanguageCode, bool echoTargetLanguage, string? resumeHandle)
+    public static string Setup(string model, string targetLanguageCode, bool echoTargetLanguage,
+                               string? resumeHandle)
     {
         var setup = new JsonObject
         {
-            ["model"] = Model,
+            ["model"] = model,
             ["generationConfig"] = new JsonObject
             {
                 ["responseModalities"] = new JsonArray("AUDIO"),

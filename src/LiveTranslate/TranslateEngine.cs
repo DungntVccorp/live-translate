@@ -75,7 +75,8 @@ public sealed class TranslateEngine
                 {
                     session = await LiveSession.OpenAsync(
                         _settings.ApiKey,
-                        LiveMessages.Setup(_settings.TargetLanguageCode,
+                        LiveMessages.Setup(_settings.Model,
+                                           _settings.TargetLanguageCode,
                                            _settings.EchoTargetLanguage,
                                            ReadHandle()),
                         line => Log(stopwatch, line),

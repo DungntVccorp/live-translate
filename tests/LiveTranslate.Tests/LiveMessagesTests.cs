@@ -6,9 +6,9 @@ namespace LiveTranslate.Tests;
 
 public class LiveMessagesTests
 {
-    private static JsonElement SetupBody(string? handle = null)
+    private static JsonElement SetupBody(string? handle = null, string model = "models/gemini-3.5-live-translate-preview")
     {
-        var doc = JsonDocument.Parse(LiveMessages.Setup("vi", echoTargetLanguage: true, handle));
+        var doc = JsonDocument.Parse(LiveMessages.Setup(model, "vi", echoTargetLanguage: true, handle));
         return doc.RootElement.GetProperty("setup").Clone();
     }
 
@@ -17,8 +17,16 @@ public class LiveMessagesTests
     [Fact]
     public void Setup_dung_ten_model_da_do_duoc()
     {
-        Assert.Equal("models/gemini-3.5-live-translate-preview",
-                     SetupBody().GetProperty("model").GetString());
+        Assert.Equal(LiveMessages.DefaultModel, SetupBody().GetProperty("model").GetString());
+    }
+
+    [Fact]
+    public void Setup_goi_ten_model_nguoi_dung_da_chon()
+    {
+        // Google đổi tên bản preview là chuyện chắc chắn xảy ra; khi đó chỉ sửa settings.json,
+        // không build lại. Hàm này phải lấy đúng tên được đưa vào, không tự đặt lại.
+        Assert.Equal("models/le-model-moi",
+                     SetupBody(model: "models/le-model-moi").GetProperty("model").GetString());
     }
 
     [Fact]

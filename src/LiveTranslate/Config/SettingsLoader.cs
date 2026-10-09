@@ -49,6 +49,7 @@ public static class SettingsLoader
         var d = AppSettings.Default;
         var settings = new AppSettings(
             ApiKey: file?.ApiKey ?? d.ApiKey,
+            Model: file?.Model ?? d.Model,
             TargetLanguageCode: file?.TargetLanguageCode ?? d.TargetLanguageCode,
             EchoTargetLanguage: file?.EchoTargetLanguage ?? d.EchoTargetLanguage,
             CaptureDeviceMatch: file?.Capture?.DeviceMatch ?? d.CaptureDeviceMatch,
@@ -70,6 +71,7 @@ public static class SettingsLoader
     private sealed class SettingsFile
     {
         public string? ApiKey { get; set; }
+        public string? Model { get; set; }
         public string? TargetLanguageCode { get; set; }
         public bool? EchoTargetLanguage { get; set; }
         public DeviceSection? Capture { get; set; }

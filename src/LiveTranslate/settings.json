@@ -1,6 +1,7 @@
 {
   "apiKey": "",
 
+  "model": "models/gemini-3.5-live-translate-preview",
   "targetLanguageCode": "vi",
   "echoTargetLanguage": true,
 
