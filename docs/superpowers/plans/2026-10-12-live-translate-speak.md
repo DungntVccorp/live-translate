@@ -75,14 +75,23 @@ var mode = args.Length > 0 ? args[0] : "end";
 var gap = args.Length > 1 ? int.Parse(args[1]) : 10;
 var speech = ReadWavData(args.Length > 2 ? args[2] : "speech16k.wav");
 var sw = Stopwatch.StartNew();
+var logLock = new object();
+
+// Tự ghi run.txt bằng UTF-8: Tee-Object của PowerShell 5.1 ghi UTF-16 (grep tìm key sẽ trượt)
+// và console OEM biến dòng tiếng Nhật thành "????".
+lock (logLock) File.AppendAllText("run.txt", $"=== {string.Join(' ', args)} ===\n", Encoding.UTF8);
 
 if (mode == "parallel") await Task.WhenAll(Run("A", "twoturns", 90), Run("B", "twoturns", 90));
 else await Run("-", mode, gap);
 return 0;
 
 // KHÔNG BAO GIỜ in URL. Mọi dòng đi qua Replace để thông điệp ngoại lệ có lỡ chứa key cũng không lộ.
-void Log(string tag, string text) =>
-    Console.WriteLine($"[{sw.Elapsed.TotalSeconds,7:F1}s] {tag} {text}".Replace(key, "***"));
+void Log(string tag, string text)
+{
+    var line = $"[{sw.Elapsed.TotalSeconds,7:F1}s] {tag} {text}".Replace(key, "***");
+    Console.WriteLine(line);
+    lock (logLock) File.AppendAllText("run.txt", line + "\n", Encoding.UTF8);  // mode parallel ghi từ hai task
+}
 
 async Task Run(string tag, string m, int gapSeconds)
 {
@@ -259,10 +268,10 @@ Expected: `Build succeeded`, 0 error.
 
 - [ ] **Step 4: Người dùng cấp key và chạy sáu lần**
 
-Key KHÔNG đi qua chat, KHÔNG nằm trong lệnh Bash của agent. Nhờ người dùng mở terminal của họ trong `<scratchpad>/speak-spike`, đặt `$env:GEMINI_API_KEY = "..."` rồi chạy lần lượt (lưu cả đầu ra vào `run.txt`):
+Key KHÔNG đi qua chat, KHÔNG nằm trong lệnh Bash của agent. Nhờ người dùng mở terminal của họ trong `<scratchpad>/speak-spike`, đặt `$env:GEMINI_API_KEY = "..."` rồi chạy lần lượt (spike tự ghi `run.txt` bằng UTF-8 — không dùng Tee, không redirect):
 
 ```powershell
-foreach ($a in @("end", "none", "silence", "twoturns 10", "twoturns 180", "parallel")) { "=== $a ===" | Tee-Object -Append run.txt; dotnet run --no-build -- $a.Split(' ') 2>&1 | Tee-Object -Append run.txt }
+foreach ($a in @("end", "none", "silence", "twoturns 10", "twoturns 180", "parallel")) { dotnet run --no-build -- $a.Split(' ') }
 ```
 
 Tổng thời gian ≈ 8 phút. Agent đọc kết quả bằng `read_terminal` hoặc đọc `run.txt`.
