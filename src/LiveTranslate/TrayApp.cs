@@ -189,7 +189,9 @@ public sealed class TrayApp : IDisposable
         }
 
         UpdateToggles();
-        if (error is not null) Warn(error);
+        // Mic của app họp có thể đã trỏ sẵn CABLE-A Output: không bật được = vẫn đang câm.
+        if (error is not null)
+            Warn($"{error}\n\nNếu app họp đang dùng mic CABLE-A Output, bạn đang bị câm — đổi về mic thật.");
     }
 
     private void UpdateToggles()

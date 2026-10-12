@@ -2256,6 +2256,8 @@ Người dùng làm; agent chuẩn bị `settings.json` có `speak` trong `bin/`
 - [ ] **Step 4:** Hai chiều cùng lúc trong một cuộc họp thử: không vọng, không dịch ngược tiếng Nhật về tai.
 - [ ] **Step 5:** Rút mic giữa chừng → chỉ chiều nói báo lỗi kèm câu "Bạn đang bị câm trong cuộc họp"; chiều nghe chạy tiếp.
 - [ ] **Step 6:** Giữ phím qua mốc xoay phiên 510s → không mất đoạn nào trong transcript.
+- [ ] **Step 6c:** Bật chiều nói, để yên quá 510s (qua một lần xoay phiên) rồi mới nói → vẫn dịch bình thường.
+- [ ] **Step 6d:** Đang bật chiều nói, ngắt mạng 3–5s cho phiên nối lại, rồi nói vài lượt → nhấn phím không gửi tiếng nói từ trước lúc nhấn, nhả phím không cụt cuối câu.
 - [ ] **Step 6b:** Mic nhiều hơn 2 kênh (mic array) chạy được qua resampler; mic bị tắt bởi Windows Privacy hoặc mute cứng → báo lỗi rõ, không treo.
 - [ ] **Step 7: Commit kết quả**
 

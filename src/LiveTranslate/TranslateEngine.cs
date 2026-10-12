@@ -230,10 +230,16 @@ public sealed class TranslateEngine
             if (ptt is not null)
             {
                 var decision = ptt.Next(_talkHeld!(), stopwatch.Elapsed);
-                if (decision == TalkDecision.Drop) continue;
+                // Không giữ phím thì xả luôn phần tồn: lúc nhấn, tiếng đọc ra trễ tối đa một chunk.
+                if (decision == TalkDecision.Drop)
+                {
+                    _source.DiscardBacklog();
+                    continue;
+                }
 
                 if (decision == TalkDecision.EndTurn)
                 {
+                    _source.DiscardBacklog();
                     Log(stopwatch, "nhả phím — hết lượt");
                     continue;
                 }

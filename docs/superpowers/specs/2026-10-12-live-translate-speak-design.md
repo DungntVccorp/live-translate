@@ -1,7 +1,7 @@
 # Thiết kế: chiều nói — mic thật → tiếng Nhật → micro của app họp
 
 Ngày: 2026-10-12
-Trạng thái: thiết kế đã duyệt — chờ spike (mục 7, Task 0) trước khi viết code
+Trạng thái: thiết kế đã duyệt, spike xong (mục 7), đã hiện thực — còn checklist tay (plan Task 9)
 Quan hệ: hiện thực hoá mục 10 của `2026-09-11-live-translate-design.md` (gọi tắt là "spec v1"),
 **có thay đổi** so với mục đó — xem 1.2.
 

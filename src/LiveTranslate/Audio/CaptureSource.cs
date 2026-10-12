@@ -80,6 +80,9 @@ public sealed class CaptureSource : IAudioChunkSource
 
     public int Read(byte[] chunk) => _resampler.Read(chunk, 0, chunk.Length);
 
+    // An toàn khi capture đang ghi song song: CircularBuffer của NAudio tự khoá.
+    public void DiscardBacklog() => _buffer.ClearBuffer();
+
     public void Dispose()
     {
         if (_disposed) return;

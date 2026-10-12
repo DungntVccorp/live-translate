@@ -24,6 +24,14 @@ public interface IAudioChunkSource : IDisposable
     /// </remarks>
     int Read(byte[] chunk);
 
+    /// <summary>Bỏ mọi tiếng đã thu mà chưa đọc.</summary>
+    /// <remarks>
+    /// Chiều nói gọi khi không giữ phím. Sau một khoảng hở dài hơn 2 giây (nối lại phiên),
+    /// <c>WirePacer</c> chỉ cho bù 2 giây, phần dư nằm lại trong buffer và đọc 1:1 mãi về sau. Khi đó
+    /// quyết định phím bị so với tiếng của mấy giây trước: nhấn phím gửi đi câu nói TRƯỚC khi nhấn.
+    /// </remarks>
+    void DiscardBacklog();
+
     /// <summary>Thiết bị đã chết giữa chừng, hoặc null nếu vẫn khoẻ.</summary>
     /// <remarks>
     /// Rút tai nghe, tắt driver, hay khởi động lại thiết bị đều làm WASAPI trả
