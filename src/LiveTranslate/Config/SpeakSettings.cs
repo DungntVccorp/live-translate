@@ -24,7 +24,7 @@ public sealed record SpeakSettings(
         TargetLanguageCode: "ja",
         EchoTargetLanguage: true,
         CaptureDeviceMatch: "",
-        OutputDeviceMatch: "CABLE-A Input",
+        OutputDeviceMatch: "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)",
         PushToTalkKey: Keys.F8,
         PushToTalkTailMs: 300,
         GateThreshold: 0f,

@@ -26,7 +26,7 @@ public sealed record AppSettings(
         Model: LiveMessages.DefaultModel,
         TargetLanguageCode: "vi",
         EchoTargetLanguage: true,
-        CaptureDeviceMatch: "CABLE Input",
+        CaptureDeviceMatch: "CABLE Input (VB-Audio Virtual Cable)",
         OutputDeviceMatch: "Headphones",
         GateThreshold: 0.005f,
         GateHangoverMs: 600,

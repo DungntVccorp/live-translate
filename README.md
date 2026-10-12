@@ -82,15 +82,23 @@ tín hiệu nào để nhận ra nó là tiếng Việt.
 Chiều nói dịch tiếng của bạn từ mic thật sang tiếng Nhật rồi bơm vào micro ảo mà app họp nghe.
 Chạy song song với chiều nghe, trong cùng một app khay.
 
-**Cần cài thêm VB-CABLE A+B** (sợi VB-CABLE gốc đã dành cho chiều nghe). Định tuyến:
+**Cần cài thêm [VB-Audio Hi-Fi Cable](https://vb-audio.com/Cable/)** (donationware, miễn phí
+như VB-CABLE; sợi VB-CABLE gốc đã dành cho chiều nghe). Định tuyến:
 
 ```
 App họp loa ra ─▶ CABLE Input ─loopback─▶ [nghe] ─▶ Gemini(vi) ─▶ Headphones
-Micro thật ──────────capture───────────▶ [nói]  ─▶ Gemini(ja) ─▶ CABLE-A Input
-                                     App họp mic ◀── CABLE-A Output ◀──┘
+Micro thật ──────────capture───────────▶ [nói]  ─▶ Gemini(ja) ─▶ Hi-Fi Cable Input
+                                 App họp mic ◀── Hi-Fi Cable Output ◀──┘
 ```
 
-Trong app họp: loa = `CABLE Input`, mic = `CABLE-A Output`.
+Trong app họp: loa = `CABLE Input`, mic = `Hi-Fi Cable Output`.
+
+**Không dùng `CABLE In 16ch`**: đó là cửa phát thứ hai của CHÍNH sợi VB-CABLE gốc, trộn chung vào
+`CABLE Output` — tiếng họp sẽ lọt ngược vào mic.
+
+**`capture.deviceMatch` của chiều nghe phải là tên đầy đủ** `CABLE Input (VB-Audio Virtual Cable)`.
+deviceMatch khớp theo chuỗi con, và `"CABLE Input"` trần cũng khớp `Hi-Fi Cable Input (...)` — app
+sẽ từ chối cấu hình vì chiều nghe có thể bắt nhầm đúng cửa đang nhận tiếng Nhật.
 
 Bật bằng cách thêm mục `speak` vào `settings.json` (hoặc chọn mic trong menu khay → "Mic",
 app tự tạo mục này):
@@ -99,7 +107,7 @@ app tự tạo mục này):
 "speak": {
   "targetLanguageCode": "ja",
   "capture": { "deviceMatch": "Microphone (AB13X" },   // mic thật — bắt buộc, không có mặc định
-  "output":  { "deviceMatch": "CABLE-A Input" },
+  "output":  { "deviceMatch": "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)" },   // cửa PHÁT, không phải Output
   "pushToTalk": { "key": "F8", "tailMs": 300 }
 }
 ```
@@ -107,7 +115,7 @@ app tự tạo mục này):
 - **Giữ phím để nói** (mặc định `F8`), nhả ra là câu được dịch nốt. Không giữ thì không gửi gì.
 - **Phím KHÔNG bị nuốt**: nó vẫn tới app đang focus. Chọn phím app họp không dùng.
 - `pushToTalk.tailMs` — tăng lên nếu mất chữ cuối câu khi nhả phím sớm.
-- **Chiều nói dừng = bạn bị câm trong cuộc họp**: app họp chỉ nghe `CABLE-A Output`. Khi app báo
+- **Chiều nói dừng = bạn bị câm trong cuộc họp**: app họp chỉ nghe `Hi-Fi Cable Output`. Khi app báo
   "Dịch nói đã dừng", đổi mic của app họp về mic thật. Trước buổi quan trọng hãy biết sẵn cách đổi.
 - Phiên chiều nói giữ ấm suốt lúc bật: ~172 MB/giờ tải xuống kể cả khi không nói.
 - Transcript ghi ở thư mục `logs`, file `…_nghe.log` và `…_noi.log`.

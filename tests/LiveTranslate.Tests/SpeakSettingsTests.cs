@@ -46,7 +46,7 @@ public class SpeakSettingsTests
         var s = SettingsLoader.FromJson(Mic);
         Assert.Equal(SpeakSettings.Default with { CaptureDeviceMatch = "Microphone (AB13X" }, s.Speak);
         Assert.Equal(Keys.F8, s.Speak!.PushToTalkKey);
-        Assert.Equal("CABLE-A Input", s.Speak.OutputDeviceMatch);
+        Assert.Equal("Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)", s.Speak.OutputDeviceMatch);
     }
 
     [Fact]

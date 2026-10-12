@@ -189,9 +189,9 @@ public sealed class TrayApp : IDisposable
         }
 
         UpdateToggles();
-        // Mic của app họp có thể đã trỏ sẵn CABLE-A Output: không bật được = vẫn đang câm.
+        // Mic của app họp có thể đã trỏ sẵn Hi-Fi Cable Output: không bật được = vẫn đang câm.
         if (error is not null)
-            Warn($"{error}\n\nNếu app họp đang dùng mic CABLE-A Output, bạn đang bị câm — đổi về mic thật.");
+            Warn($"{error}\n\nNếu app họp đang dùng mic Hi-Fi Cable Output, bạn đang bị câm — đổi về mic thật.");
     }
 
     private void UpdateToggles()
@@ -213,7 +213,7 @@ public sealed class TrayApp : IDisposable
         UpdateToggles();
         if (reason is null) return;
 
-        // Chiều nói dừng = người dùng câm trong cuộc họp: app họp chỉ nghe CABLE-A Output, giờ là
+        // Chiều nói dừng = người dùng câm trong cuộc họp: app họp chỉ nghe Hi-Fi Cable Output, giờ là
         // im lặng, và không có đường vòng. Phải nói thẳng việc cần làm.
         Warn(listen
             ? $"Dịch nghe đã dừng.\n\n{reason}"

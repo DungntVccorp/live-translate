@@ -5,7 +5,7 @@
   "targetLanguageCode": "vi",
   "echoTargetLanguage": true,
 
-  "capture": { "deviceMatch": "CABLE Input" },
+  "capture": { "deviceMatch": "CABLE Input (VB-Audio Virtual Cable)" },
   "output":  { "deviceMatch": "Headphones" },
 
   "gate":    { "threshold": 0.005, "hangoverMs": 600 },
