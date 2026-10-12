@@ -4,3 +4,10 @@ obj/
 *.user
 publish/
 *.log
+.superpowers/
+
+# Cau hinh cuc bo cua Claude Code (chua token, khong duoc commit)
+.claude/
+# Bien the hai dau cham: thu muc nay co that tren may va luat mot dau cham
+# o tren KHONG bat duoc no. Da tung bi git add -A quet vao mot commit.
+..claude/
