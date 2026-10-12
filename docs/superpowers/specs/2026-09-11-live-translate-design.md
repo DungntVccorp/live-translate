@@ -25,6 +25,8 @@ Máy đã có sẵn hai mảnh ghép: VB-CABLE (yêu cầu của app micro ảo)
 - **Chiều ngược** (tiếng Việt của người dùng → tiếng Anh vào micro ảo). Đã khảo sát và có
   đường đi rõ ràng — xem **mục 10** — nhưng cần cài thêm một cable độc lập, nên không nằm trong
   v1. v1 **khoét sẵn hai chỗ trừu tượng** để chiều 2 không phải mổ lại lớp điều phối: xem 3.7.
+  *Cập nhật 2026-10-12:* chiều 2 đã thiết kế, đích là **tiếng Nhật** — xem
+  `2026-10-12-live-translate-speak-design.md`.
 - **Cửa sổ phụ đề.** Transcript được API trả về miễn phí và v1 có ghi lại, nhưng chỉ vào file.
   Thêm cửa sổ sau này chỉ là gắn thêm người tiêu thụ vào dữ liệu đã chạy qua đúng chỗ.
 - **Nén ngữ cảnh** (`contextWindowCompression`). Xoay phiên chủ động đã giải quyết trần thời
@@ -451,6 +453,10 @@ một lần chạy tay dài hơn 10 phút để thấy ít nhất một lần xo
    nghi ngờ thì đo lại bằng key giả chứ đừng suy đoán.
 
 ## 10. Mở rộng hai chiều (v2, chưa làm)
+
+> **Đã thay thế bởi `2026-10-12-live-translate-speak-design.md`.** Bản mới đổi đích sang tiếng
+> Nhật, chạy hai engine trong một tiến trình, và bỏ bypass (10.2.3) cùng nghe lại bản dịch
+> (10.2.4). Phần dưới giữ lại làm lịch sử khảo sát.
 
 Chiều 2: giọng tiếng Việt của người dùng → tiếng Anh → micro của app họp.
 
