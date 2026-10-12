@@ -14,7 +14,8 @@ public sealed record AppSettings(
     string OutputDeviceMatch,
     float GateThreshold,
     int GateHangoverMs,
-    int RotateAfterSeconds)
+    int RotateAfterSeconds,
+    SpeakSettings? Speak = null)   // null = không có mục speak: nút "Bật dịch nói" bị mờ
 {
     /// <summary>
     /// Giá trị mặc định, cũng là thứ được ship trong settings.json. Mọi hằng số ở đây đều là

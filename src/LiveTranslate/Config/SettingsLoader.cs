@@ -56,13 +56,40 @@ public static class SettingsLoader
             OutputDeviceMatch: file?.Output?.DeviceMatch ?? d.OutputDeviceMatch,
             GateThreshold: file?.Gate?.Threshold ?? d.GateThreshold,
             GateHangoverMs: file?.Gate?.HangoverMs ?? d.GateHangoverMs,
-            RotateAfterSeconds: file?.Session?.RotateAfterSeconds ?? d.RotateAfterSeconds);
+            RotateAfterSeconds: file?.Session?.RotateAfterSeconds ?? d.RotateAfterSeconds,
+            Speak: file?.Speak is { } speak ? ToSpeak(speak) : null);
 
         var error = SettingsValidator.Validate(settings);
         if (error is not null) throw new InvalidOperationException(error);
 
         return settings;
     }
+
+    private static SpeakSettings ToSpeak(SettingsFile.SpeakSection s)
+    {
+        var d = SpeakSettings.Default;
+        return new SpeakSettings(
+            TargetLanguageCode: s.TargetLanguageCode ?? d.TargetLanguageCode,
+            EchoTargetLanguage: s.EchoTargetLanguage ?? d.EchoTargetLanguage,
+            CaptureDeviceMatch: s.Capture?.DeviceMatch ?? d.CaptureDeviceMatch,
+            OutputDeviceMatch: s.Output?.DeviceMatch ?? d.OutputDeviceMatch,
+            PushToTalkKey: s.PushToTalk?.Key is { } name ? ParseKey(name) : d.PushToTalkKey,
+            PushToTalkTailMs: s.PushToTalk?.TailMs ?? d.PushToTalkTailMs,
+            GateThreshold: s.Gate?.Threshold ?? d.GateThreshold,
+            GateHangoverMs: s.Gate?.HangoverMs ?? d.GateHangoverMs);
+    }
+
+    /// <remarks>
+    /// Giá trị của <see cref="Keys"/> chính là mã VK của Win32, nên đưa thẳng được vào
+    /// GetAsyncKeyState. TryParse nhận cả "F8, Shift" (cờ) và "None" — loại chúng là việc của
+    /// <see cref="SettingsValidator"/>, ở đây chỉ loại tên không tồn tại.
+    /// </remarks>
+    private static Keys ParseKey(string name) =>
+        Enum.TryParse<Keys>(name, ignoreCase: true, out var key)
+            ? key
+            : throw new InvalidOperationException(
+                $"speak.pushToTalk.key = \"{name}\" không phải tên phím. Dùng tên trong "
+                + "System.Windows.Forms.Keys, ví dụ \"F8\". " + SettingsValidator.KeyNotSwallowed);
 
     /// <summary>
     /// Phản chiếu đúng hình dạng JSON lồng của spec §6. Mọi trường nullable để phân biệt
@@ -78,6 +105,7 @@ public static class SettingsLoader
         public DeviceSection? Output { get; set; }
         public GateSection? Gate { get; set; }
         public SessionSection? Session { get; set; }
+        public SpeakSection? Speak { get; set; }
 
         internal sealed class DeviceSection
         {
@@ -93,6 +121,22 @@ public static class SettingsLoader
         internal sealed class SessionSection
         {
             public int? RotateAfterSeconds { get; set; }
+        }
+
+        internal sealed class SpeakSection
+        {
+            public string? TargetLanguageCode { get; set; }
+            public bool? EchoTargetLanguage { get; set; }
+            public DeviceSection? Capture { get; set; }
+            public DeviceSection? Output { get; set; }
+            public PushToTalkSection? PushToTalk { get; set; }
+            public GateSection? Gate { get; set; }
+        }
+
+        internal sealed class PushToTalkSection
+        {
+            public string? Key { get; set; }
+            public int? TailMs { get; set; }
         }
     }
 }
