@@ -24,7 +24,7 @@ public static class SettingsWriter
     /// <summary>
     /// Đặt <c>&lt;section&gt;.deviceMatch</c> thành <paramref name="deviceName"/>, trả về JSON mới.
     /// </summary>
-    /// <param name="section">"capture" hoặc "output".</param>
+    /// <param name="section">"capture", "output", "speak.capture" hoặc "speak.output" — đường dẫn chấm.</param>
     public static string PatchDeviceMatch(string json, string section, string deviceName)
     {
         JsonNode? parsed;
@@ -42,24 +42,31 @@ public static class SettingsWriter
         if (parsed is not JsonObject root)
             throw new InvalidOperationException("settings.json phải là một đối tượng JSON.");
 
-        // Tìm khoá đang có theo kiểu KHÔNG phân biệt hoa thường, vì SettingsLoader đọc cũng
-        // không phân biệt. Thêm thẳng "capture" trong khi file đã có "Capture" sẽ tạo hai khoá
-        // cùng nghĩa, và lúc nạp lại thì may rủi cái nào thắng.
-        var key = root.FirstOrDefault(
-            p => string.Equals(p.Key, section, StringComparison.OrdinalIgnoreCase)).Key ?? section;
+        var target = root;
+        foreach (var part in section.Split('.')) target = ChildObject(target, part);
 
-        if (root[key] is not JsonObject target)
-        {
-            target = new JsonObject();
-            root[key] = target;
-        }
-
-        var deviceMatchKey = target.FirstOrDefault(
-            p => string.Equals(p.Key, "deviceMatch", StringComparison.OrdinalIgnoreCase)).Key
-            ?? "deviceMatch";
-
-        target[deviceMatchKey] = deviceName;
+        target[FindKey(target, "deviceMatch")] = deviceName;
 
         return root.ToJsonString(WriteOptions);
+    }
+
+    /// <summary>
+    /// Tìm khoá đang có theo kiểu KHÔNG phân biệt hoa thường, vì SettingsLoader đọc cũng không
+    /// phân biệt. Thêm thẳng "capture" trong khi file đã có "Capture" sẽ tạo hai khoá cùng nghĩa,
+    /// và lúc nạp lại thì may rủi cái nào thắng.
+    /// </summary>
+    private static string FindKey(JsonObject obj, string name) =>
+        obj.FirstOrDefault(p => string.Equals(p.Key, name, StringComparison.OrdinalIgnoreCase)).Key ?? name;
+
+    /// <summary>Đối tượng con theo tên; chưa có (hoặc không phải đối tượng) thì tạo mới.</summary>
+    private static JsonObject ChildObject(JsonObject parent, string name)
+    {
+        var key = FindKey(parent, name);
+        if (parent[key] is not JsonObject child)
+        {
+            child = new JsonObject();
+            parent[key] = child;
+        }
+        return child;
     }
 }
