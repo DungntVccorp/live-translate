@@ -24,18 +24,32 @@ public sealed class TranslateEngine
     private readonly IAudioSink _sink;
     private readonly TranscriptLog _log;
     private readonly Action<string> _status;
+    private readonly Func<bool>? _talkHeld;
+    private readonly TimeSpan _tail;
+
+    /// <summary>
+    /// Sau đuôi nhả phím, gửi chừng này số 0 đúng nhịp để server trả nốt câu cuối. 1000 ms là giá
+    /// trị đã đo (spike chiều nói): ra trọn câu sau ~1,9s; <c>audioStreamEnd</c> thì không.
+    /// </summary>
+    private static readonly TimeSpan FlushAfterTalk = TimeSpan.FromMilliseconds(1000);
 
     private readonly object _handleGate = new();
     private string? _resumeHandle;
 
+    /// <param name="talkHeld">Phím push-to-talk có đang giữ không. null = gửi liên tục, đúng hành
+    /// vi chiều nghe; khác null = chỉ gửi trong lượt nói, xem <see cref="PushToTalkGate"/>.</param>
+    /// <param name="tailMs">Đuôi sau khi nhả phím. Chỉ có nghĩa khi <paramref name="talkHeld"/> khác null.</param>
     public TranslateEngine(AppSettings settings, IAudioChunkSource source, IAudioSink sink,
-                           TranscriptLog log, Action<string> status)
+                           TranscriptLog log, Action<string> status,
+                           Func<bool>? talkHeld = null, int tailMs = 0)
     {
         _settings = settings;
         _source = source;
         _sink = sink;
         _log = log;
         _status = status;
+        _talkHeld = talkHeld;
+        _tail = TimeSpan.FromMilliseconds(tailMs);
     }
 
     /// <summary>
@@ -57,6 +71,9 @@ public sealed class TranslateEngine
         var policy = new ReconnectPolicy();
         var chunk = new byte[LiveMessages.ChunkBytes];
         var stopwatch = Stopwatch.StartNew();
+
+        // Tạo MỘT lần ngoài vòng phiên: giữ phím qua mốc xoay phiên 510s vẫn là cùng một lượt nói.
+        var ptt = _talkHeld is null ? null : new PushToTalkGate(_tail, FlushAfterTalk);
 
         try
         {
@@ -98,7 +115,7 @@ public sealed class TranslateEngine
                 _status("Đang dịch");
 
                 var receiving = PumpReceiveAsync(session, clock, policy, stopwatch, ct);
-                await PumpSendAsync(session, clock, gate, pacer, chunk, receiving, stopwatch, ct)
+                await PumpSendAsync(session, clock, gate, ptt, pacer, chunk, receiving, stopwatch, ct)
                     .ConfigureAwait(false);
 
                 // Đóng TRƯỚC, chờ vòng nhận SAU. CloseOutputAsync trả về ngay nên vòng nhận
@@ -178,8 +195,8 @@ public sealed class TranslateEngine
     }
 
     private async Task PumpSendAsync(LiveSession session, SessionClock clock, EnergyGate gate,
-                                     WirePacer pacer, byte[] chunk, Task receiving,
-                                     Stopwatch stopwatch, CancellationToken ct)
+                                     PushToTalkGate? ptt, WirePacer pacer, byte[] chunk,
+                                     Task receiving, Stopwatch stopwatch, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested
                && session.State == WebSocketState.Open
@@ -207,7 +224,30 @@ public sealed class TranslateEngine
             // gian thực, nên vẫn phải trừ vào ngân sách.
             pacer.Produced(read);
 
-            if (!gate.ShouldSend(chunk.AsSpan(0, read), stopwatch.Elapsed)) continue;
+            // Hỏi phím SAU khi đã đọc: không giữ phím vẫn phải đọc, không thì buffer 10 giây của
+            // CaptureSource tích tiếng cũ và lần nhấn sau gửi câu lẩm bẩm của mấy giây trước.
+            var flush = false;
+            if (ptt is not null)
+            {
+                var decision = ptt.Next(_talkHeld!(), stopwatch.Elapsed);
+                if (decision == TalkDecision.Drop) continue;
+
+                if (decision == TalkDecision.EndTurn)
+                {
+                    Log(stopwatch, "nhả phím — hết lượt");
+                    continue;
+                }
+
+                if (decision == TalkDecision.Flush)
+                {
+                    // Xoá tiếng mic vừa đọc: pha này gửi im lặng THẬT, không lọt tiếng nào sau khi
+                    // nhả phím. Bỏ qua EnergyGate — nó sẽ chặn chunk số 0 và làm lệch hangover.
+                    Array.Clear(chunk, 0, read);
+                    flush = true;
+                }
+            }
+
+            if (!flush && !gate.ShouldSend(chunk.AsSpan(0, read), stopwatch.Elapsed)) continue;
 
             try
             {
