@@ -5,8 +5,8 @@ namespace LiveTranslate.Audio;
 /// </summary>
 /// <remarks>
 /// Tồn tại để <c>TranslateEngine</c> không bao giờ nhìn thấy tên thiết bị hay
-/// <c>WasapiLoopbackCapture</c>. Chiều dịch ngược sau này chỉ cần một hiện thực khác đọc từ
-/// micro thật — xem spec §3.7 và §10.
+/// <c>WasapiCapture</c>. Cả hai chiều dùng chung <c>CaptureSource</c>: chiều nghe bắt loopback,
+/// chiều nói thu mic thật.
 /// </remarks>
 public interface IAudioChunkSource : IDisposable
 {
@@ -19,8 +19,8 @@ public interface IAudioChunkSource : IDisposable
     /// <summary>Đọc tối đa <c>chunk.Length</c> byte. Trả về số byte thực sự đọc được.</summary>
     /// <remarks>
     /// Trả 0 nghĩa là "chưa có gì để đọc lúc này", KHÔNG phải "hết luồng" — người gọi phải chờ
-    /// rồi hỏi lại. Hiện thực loopback hiện tại không bao giờ trả 0 (resampler đọc đầy bằng
-    /// silence), nhưng hiện thực micro thật cho chiều dịch ngược thì có.
+    /// rồi hỏi lại. <c>CaptureSource</c> không bao giờ trả 0 (resampler đọc đầy bằng silence), ở
+    /// cả loopback lẫn mic thật; hợp đồng vẫn giữ để hiện thực khác không bị ràng buộc.
     /// </remarks>
     int Read(byte[] chunk);
 

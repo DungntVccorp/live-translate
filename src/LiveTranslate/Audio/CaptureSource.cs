@@ -5,8 +5,16 @@ using NAudio.Wave;
 
 namespace LiveTranslate.Audio;
 
-/// <summary>Bắt mọi thứ đang render ra một endpoint, đổi về PCM 16-bit mono 16 kHz.</summary>
-public sealed class LoopbackSource : IAudioChunkSource
+/// <summary>
+/// Bắt âm thanh, đổi về PCM 16-bit mono 16 kHz. Hai chế độ: loopback — bắt mọi thứ đang render
+/// ra một endpoint PHÁT (chiều nghe); hoặc thu thẳng từ một endpoint THU như mic thật (chiều nói).
+/// </summary>
+/// <remarks>
+/// Một lớp cho cả hai vì mọi thứ sau thiết bị y hệt nhau: <see cref="WasapiLoopbackCapture"/> là
+/// lớp con của <see cref="WasapiCapture"/>, và hai bẫy <c>ReadFully</c>/MediaFoundation bên dưới
+/// đúng ở mic thật y như ở loopback.
+/// </remarks>
+public sealed class CaptureSource : IAudioChunkSource
 {
     /// <summary>
     /// 10 giây. Đo được: hở khi xoay phiên là 0,83s, nên đây là biên 12 lần. Trong lúc hở,
@@ -16,13 +24,15 @@ public sealed class LoopbackSource : IAudioChunkSource
     private const int BufferSeconds = 10;
 
     private readonly MMDevice _device;
-    private readonly WasapiLoopbackCapture _capture;
+    private readonly WasapiCapture _capture;
     private readonly BufferedWaveProvider _buffer;
     private readonly MediaFoundationResampler _resampler;
     private volatile Exception? _fault;
     private bool _disposed;
 
-    public LoopbackSource(MMDevice device)
+    /// <param name="loopback">true: <paramref name="device"/> là endpoint PHÁT, bắt loopback.
+    /// false: <paramref name="device"/> là endpoint THU (mic).</param>
+    public CaptureSource(MMDevice device, bool loopback)
     {
         _device = device;
 
@@ -30,7 +40,7 @@ public sealed class LoopbackSource : IAudioChunkSource
         // Gọi nhiều lần an toàn — API này đếm tham chiếu.
         MediaFoundationApi.Startup();
 
-        _capture = new WasapiLoopbackCapture(device);
+        _capture = loopback ? new WasapiLoopbackCapture(device) : new WasapiCapture(device);
 
         // ReadFully = true là CÓ Ý: MediaFoundationTransform đóng băng vĩnh viễn ở trạng thái
         // end-of-stream ngay khi nguồn trả 0 byte một lần. Đệm silence để nó không bao giờ
@@ -62,7 +72,7 @@ public sealed class LoopbackSource : IAudioChunkSource
 
     public void Stop()
     {
-        // TrayApp.Stop() hết hạn chờ 5 giây thì dispose trước, rồi finally của engine mới gọi
+        // TranslationRun.Stop() hết hạn chờ 5 giây thì dispose trước, rồi finally của engine mới gọi
         // Stop(). NAudio chịu được, nhưng nói thẳng ý định ở đây rẻ hơn là để người sau đi tra.
         if (_disposed) return;
         _capture.StopRecording();

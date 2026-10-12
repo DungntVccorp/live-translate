@@ -22,7 +22,7 @@ public sealed class TrayApp : IDisposable
     private CancellationTokenSource? _cancel;
     private Task? _running;
     private TranscriptLog? _log;
-    private LoopbackSource? _source;
+    private CaptureSource? _source;
     private TranslateStreamPlayer? _sink;
     private TranslateEngine? _engine;
     private bool _disposed;
@@ -92,7 +92,7 @@ public sealed class TrayApp : IDisposable
         parent.DropDownItems.Clear();
 
         using var enumerator = new MMDeviceEnumerator();
-        foreach (var name in DeviceLookup.ActiveRenderNames(enumerator))
+        foreach (var name in DeviceLookup.ActiveNames(enumerator, DataFlow.Render))
         {
             parent.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => PickDevice(section, name))
             {
@@ -168,14 +168,14 @@ public sealed class TrayApp : IDisposable
 
         using var enumerator = new MMDeviceEnumerator();
 
-        var captureDevice = DeviceLookup.FindRender(enumerator, _settings.CaptureDeviceMatch);
+        var captureDevice = DeviceLookup.Find(enumerator, DataFlow.Render, _settings.CaptureDeviceMatch);
         if (captureDevice is null)
         {
             Warn(NotFound(enumerator, "capture.deviceMatch", _settings.CaptureDeviceMatch));
             return;
         }
 
-        var outputDevice = DeviceLookup.FindRender(enumerator, _settings.OutputDeviceMatch);
+        var outputDevice = DeviceLookup.Find(enumerator, DataFlow.Render, _settings.OutputDeviceMatch);
         if (outputDevice is null)
         {
             captureDevice.Dispose();
@@ -198,7 +198,7 @@ public sealed class TrayApp : IDisposable
 
         try
         {
-            _source = new LoopbackSource(captureDevice);
+            _source = new CaptureSource(captureDevice, loopback: true);
             _sink = new TranslateStreamPlayer(outputDevice);
             _log = TranscriptLog.Create(_logDirectory, DateTime.Now);
 
@@ -324,14 +324,14 @@ public sealed class TrayApp : IDisposable
     {
         if (Running)
         {
-            // Phép đo mở một client loopback THỨ HAI trên đúng endpoint mà LoopbackSource đang
+            // Phép đo mở một client loopback THỨ HAI trên đúng endpoint mà CaptureSource đang
             // giữ, và nó khoá thread UI 8 giây. Đang dịch thì không được đụng vào.
             Warn("Đang dịch dở. Tắt dịch trước rồi mới kiểm tra thiết bị.");
             return;
         }
 
         using var enumerator = new MMDeviceEnumerator();
-        var device = DeviceLookup.FindRender(enumerator, _settings.CaptureDeviceMatch);
+        var device = DeviceLookup.Find(enumerator, DataFlow.Render, _settings.CaptureDeviceMatch);
 
         if (device is null)
         {
@@ -364,7 +364,7 @@ public sealed class TrayApp : IDisposable
 
     private static string NotFound(MMDeviceEnumerator enumerator, string key, string match) =>
         $"Không tìm thấy thiết bị nào khớp {key} = \"{match}\".\n\nMáy đang có:\n  "
-        + string.Join("\n  ", DeviceLookup.ActiveRenderNames(enumerator))
+        + string.Join("\n  ", DeviceLookup.ActiveNames(enumerator, DataFlow.Render))
         + "\n\nApp KHÔNG tự chọn thiết bị khác: đổ bản dịch ra loa ngoài giữa cuộc họp "
         + "là hỏng theo cách tệ nhất.";
 

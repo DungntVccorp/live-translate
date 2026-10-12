@@ -71,7 +71,7 @@ public sealed class TranslateStreamPlayer : IAudioSink
 
     public void Stop()
     {
-        // Xem chú thích cùng chỗ ở LoopbackSource.Stop().
+        // Xem chú thích cùng chỗ ở CaptureSource.Stop().
         if (_disposed) return;
         _player.Stop();
     }

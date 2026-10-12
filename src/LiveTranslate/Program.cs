@@ -31,11 +31,11 @@ internal static class Program
             : 12;
 
         using var enumerator = new MMDeviceEnumerator();
-        var device = DeviceLookup.FindRender(enumerator, match);
+        var device = DeviceLookup.Find(enumerator, DataFlow.Render, match);
 
         if (device is null)
         {
-            var danhSach = string.Join("\n  ", DeviceLookup.ActiveRenderNames(enumerator));
+            var danhSach = string.Join("\n  ", DeviceLookup.ActiveNames(enumerator, DataFlow.Render));
             WriteProbeResult($"Không tìm thấy thiết bị khớp \"{match}\".\n\nĐang có:\n  {danhSach}\n");
             return;
         }
