@@ -4,7 +4,7 @@
 
 **Goal:** Thêm chiều nói vào LiveTranslate: mic thật → Gemini Live dịch sang tiếng Nhật → `CABLE-A Input` → app họp nghe ở `CABLE-A Output`, bật bằng push-to-talk, chạy song song chiều nghe hiện có trong cùng một tiến trình.
 
-**Architecture:** Một tiến trình, hai `TranslateEngine`. Vòng đời một lần chạy (thiết bị, log, engine, huỷ) tách từ `TrayApp` ra `TranslationRun`; `TrayApp` giữ hai instance `_listen` và `_speak`. Engine nhận thêm `Func<bool>? talkHeld` + `tailMs`; khi khác null, `PushToTalkGate` (thuần logic, test kín) quyết định Drop / Send / EndTurn trước `EnergyGate`, và EndTurn gửi `audioStreamEnd`. Cấu hình chiều nói là mục `speak` tuỳ chọn, áp lên bản chung bằng `SpeakSettings.ApplyTo`.
+**Architecture:** Một tiến trình, hai `TranslateEngine`. Vòng đời một lần chạy (thiết bị, log, engine, huỷ) tách từ `TrayApp` ra `TranslationRun`; `TrayApp` giữ hai instance `_listen` và `_speak`. Engine nhận thêm `Func<bool>? talkHeld` + `tailMs`; khi khác null, `PushToTalkGate` (thuần logic, test kín) quyết định Drop / Send / Flush / EndTurn trước `EnergyGate`; Flush gửi 1s số 0 sau khi nhả phím (spike: `audioStreamEnd` không có tác dụng). Cấu hình chiều nói là mục `speak` tuỳ chọn, áp lên bản chung bằng `SpeakSettings.ApplyTo`.
 
 **Tech Stack:** .NET 8 WinForms (`net8.0-windows10.0.19041.0`), NAudio 2.2.1 (WASAPI + MediaFoundation), `System.Text.Json`, xUnit 2.9.2 với fake viết tay, `user32!GetAsyncKeyState` qua P/Invoke.
 
@@ -475,91 +475,9 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
-### Task 2: Tin nhắn `audioStreamEnd`
+### Task 2: ~~Tin nhắn `audioStreamEnd`~~ — BỎ
 
-**Files:**
-- Modify: `src/LiveTranslate/Core/LiveMessages.cs` (thêm hàm ngay sau `AudioChunk`, quanh dòng 99)
-- Modify: `src/LiveTranslate/Net/LiveSession.cs` (thêm hàm ngay sau `SendAudioAsync`, dòng 54-55)
-- Test: `tests/LiveTranslate.Tests/AudioStreamEndTests.cs`
-
-**Interfaces:**
-- Consumes: `LiveMessages.Wire` (JsonSerializerOptions có sẵn), `LiveSession.SendTextAsync(string json, CancellationToken ct)` (private, có sẵn).
-- Produces: `public static string LiveMessages.AudioStreamEnd()`; `public Task LiveSession.SendAudioStreamEndAsync(CancellationToken ct)` — Task 7 dùng.
-
-- [ ] **Step 1: Viết test hỏng**
-
-`tests/LiveTranslate.Tests/AudioStreamEndTests.cs`:
-
-```csharp
-using System.Text.Json;
-using LiveTranslate.Core;
-using Xunit;
-
-namespace LiveTranslate.Tests;
-
-public class AudioStreamEndTests
-{
-    [Fact]
-    public void Dung_hinh_dang_realtimeInput_audioStreamEnd()
-    {
-        using var doc = JsonDocument.Parse(LiveMessages.AudioStreamEnd());
-        var root = doc.RootElement;
-
-        Assert.Single(root.EnumerateObject());
-        var input = root.GetProperty("realtimeInput");
-        Assert.Single(input.EnumerateObject());
-        Assert.True(input.GetProperty("audioStreamEnd").GetBoolean());
-    }
-}
-```
-
-- [ ] **Step 2: Chạy test, xác nhận hỏng**
-
-Run: `dotnet test --nologo -v q --filter "FullyQualifiedName~AudioStreamEndTests"`
-Expected: lỗi biên dịch — `'LiveMessages' does not contain a definition for 'AudioStreamEnd'`.
-
-- [ ] **Step 3: Hiện thực**
-
-Trong `src/LiveTranslate/Core/LiveMessages.cs`, ngay sau thân hàm `AudioChunk` (kết thúc bằng `}.ToJsonString(Wire);`), thêm:
-
-```csharp
-
-    /// <summary>
-    /// Báo server "mic đã tắt": hết lượt nói, dịch nốt phần còn đọng. Gửi lại audio sau đó là
-    /// tự mở lượt mới — đã đo ở spike chiều nói.
-    /// </summary>
-    public static string AudioStreamEnd() =>
-        new JsonObject
-        {
-            ["realtimeInput"] = new JsonObject { ["audioStreamEnd"] = true },
-        }.ToJsonString(Wire);
-```
-
-Trong `src/LiveTranslate/Net/LiveSession.cs`, ngay sau `SendAudioAsync`, thêm:
-
-```csharp
-
-    /// <remarks>
-    /// Chỉ gọi từ vòng gửi, cùng chỗ với <see cref="SendAudioAsync"/>: ClientWebSocket không cho
-    /// hai lần gửi chồng nhau, và một chỗ gọi duy nhất là cách rẻ nhất để không bao giờ chồng.
-    /// </remarks>
-    public Task SendAudioStreamEndAsync(CancellationToken ct) =>
-        SendTextAsync(LiveMessages.AudioStreamEnd(), ct);
-```
-
-- [ ] **Step 4: Chạy test, xác nhận xanh**
-
-Run: `dotnet test --nologo -v q`
-Expected: LiveTranslate.Tests **96** xanh, VirtualMicTts.Tests 168. `git diff 03ca547 -- tests | grep '^-[^-]'` không in gì.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add src/LiveTranslate/Core/LiveMessages.cs src/LiveTranslate/Net/LiveSession.cs tests/LiveTranslate.Tests/AudioStreamEndTests.cs
-git commit -m "feat: tin nhan audioStreamEnd de bao het luot noi
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-```
+Spike (Task 0) cho thấy `audioStreamEnd` được server nhận nhưng không có tác dụng trên model `live-translate`: câu cuối vẫn cụt, y như không gửi gì. Thay bằng pha `Flush` (gửi 1s số 0) ở Task 7. Không có code, không có commit.
 
 ---
 
@@ -1382,19 +1300,146 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
-### Task 7: Phím push-to-talk trong engine
+### Task 7: Phím push-to-talk trong engine, nhả phím thì gửi 1s số 0
 
-Dây nối — không có unit test mới (engine kiểm bằng chạy thật, như chiều 1; quyết định nằm ở `PushToTalkGate` đã test kín). Kiểm bằng build + toàn bộ test cũ.
+Spike (Task 0, `2026-10-12-live-translate-speak-spike-run.txt`): `audioStreamEnd` không có tác dụng trên model `live-translate`, còn 1s số 0 gửi đúng nhịp thì đẩy ra trọn câu cuối. Không đẩy thì đuôi câu bị giữ lại và **rò sang đầu lượt nói sau** (kể cả 3 phút sau). Vì thế cổng phím có thêm pha `Flush`, test kín; engine chỉ là dây nối.
 
 **Files:**
+- Modify: `src/LiveTranslate/Core/PushToTalkGate.cs` (thêm `Flush`, tham số `flush`)
+- Create: `tests/LiveTranslate.Tests/PushToTalkGateFlushTests.cs`
 - Create: `src/LiveTranslate/Input/KeyState.cs`
 - Modify: `src/LiveTranslate/TranslateEngine.cs` (trường, hàm dựng, `RunAsync`, `PumpSendAsync`)
 
 **Interfaces:**
-- Consumes: `PushToTalkGate`, `TalkDecision` (Task 1); `LiveSession.SendAudioStreamEndAsync(CancellationToken)` (Task 2).
-- Produces: `internal static class LiveTranslate.Input.KeyState { public static bool IsDown(Keys key); }`; hàm dựng `TranslateEngine(AppSettings settings, IAudioChunkSource source, IAudioSink sink, TranscriptLog log, Action<string> status, Func<bool>? talkHeld = null, int tailMs = 0)` — Task 8 dùng.
+- Consumes: `PushToTalkGate`, `TalkDecision` (Task 1).
+- Produces: `TalkDecision.Flush`; `PushToTalkGate(TimeSpan tail, TimeSpan flush = default)`; `internal static class LiveTranslate.Input.KeyState { public static bool IsDown(Keys key); }`; hàm dựng `TranslateEngine(AppSettings settings, IAudioChunkSource source, IAudioSink sink, TranscriptLog log, Action<string> status, Func<bool>? talkHeld = null, int tailMs = 0)` — Task 8 dùng.
 
-- [ ] **Step 1: Tạo `KeyState`**
+- [ ] **Step 1: Test pha `Flush` (đỏ)**
+
+`tests/LiveTranslate.Tests/PushToTalkGateFlushTests.cs` (file MỚI; `PushToTalkGateTests.cs` của Task 1 không sửa — với `flush = 0` hành vi phải y như cũ):
+
+```csharp
+using LiveTranslate.Core;
+using Xunit;
+
+namespace LiveTranslate.Tests;
+
+public class PushToTalkGateFlushTests
+{
+    private static TimeSpan Ms(int ms) => TimeSpan.FromMilliseconds(ms);
+
+    private static PushToTalkGate Gate(int tailMs = 300, int flushMs = 1000) => new(Ms(tailMs), Ms(flushMs));
+
+    [Fact]
+    public void Het_duoi_thi_flush_du_thoi_gian_roi_moi_het_luot()
+    {
+        var gate = Gate();
+        Assert.Equal(TalkDecision.Send, gate.Next(true, Ms(0)));
+        Assert.Equal(TalkDecision.Send, gate.Next(false, Ms(100)));      // mốc nhả
+        Assert.Equal(TalkDecision.Send, gate.Next(false, Ms(399)));      // còn trong đuôi
+        Assert.Equal(TalkDecision.Flush, gate.Next(false, Ms(400)));     // hết đuôi
+        Assert.Equal(TalkDecision.Flush, gate.Next(false, Ms(1399)));    // còn trong 1000 ms flush
+        Assert.Equal(TalkDecision.EndTurn, gate.Next(false, Ms(1400)));
+        Assert.Equal(TalkDecision.Drop, gate.Next(false, Ms(1500)));
+    }
+
+    [Fact]
+    public void Giu_lai_giua_flush_thi_tiep_tuc_luot_cu_va_luot_sau_van_flush()
+    {
+        var gate = Gate();
+        gate.Next(true, Ms(0));
+        gate.Next(false, Ms(100));
+        Assert.Equal(TalkDecision.Flush, gate.Next(false, Ms(500)));
+        Assert.Equal(TalkDecision.Send, gate.Next(true, Ms(600)));       // giữ lại: cùng lượt
+        Assert.Equal(TalkDecision.Send, gate.Next(false, Ms(700)));      // mốc nhả MỚI
+        Assert.Equal(TalkDecision.Flush, gate.Next(false, Ms(1000)));
+        Assert.Equal(TalkDecision.EndTurn, gate.Next(false, Ms(2000)));
+        Assert.Equal(TalkDecision.Drop, gate.Next(false, Ms(2100)));
+    }
+
+    [Fact]
+    public void Duoi_bang_khong_thi_flush_ngay_khi_nha()
+    {
+        var gate = Gate(tailMs: 0, flushMs: 200);
+        Assert.Equal(TalkDecision.Send, gate.Next(true, Ms(0)));
+        Assert.Equal(TalkDecision.Flush, gate.Next(false, Ms(100)));
+        Assert.Equal(TalkDecision.Flush, gate.Next(false, Ms(299)));
+        Assert.Equal(TalkDecision.EndTurn, gate.Next(false, Ms(300)));
+    }
+}
+```
+
+Run: `dotnet test --nologo -v q --filter "FullyQualifiedName~PushToTalkGateFlushTests"`
+Expected: lỗi biên dịch — `'TalkDecision' does not contain a definition for 'Flush'`.
+
+- [ ] **Step 2: Thêm pha `Flush` vào `PushToTalkGate`**
+
+Trong `src/LiveTranslate/Core/PushToTalkGate.cs`:
+
+(a) Trong `enum TalkDecision`, giữa `Send` và `EndTurn` thêm:
+
+```csharp
+    /// <summary>
+    /// Gửi chunk TOÀN SỐ 0 thay cho chunk này (bỏ qua <see cref="EnergyGate"/>): đẩy server trả
+    /// nốt câu cuối. Không bao giờ gửi tiếng mic thật trong pha này.
+    /// </summary>
+    Flush,
+```
+
+và đổi summary của `EndTurn` thành `/// <summary>Bỏ chunk này: lượt nói vừa hết. Đúng một lần sau mỗi lượt.</summary>`.
+
+(b) Trong `<remarks>` của lớp, thay câu về `EndTurn` (bắt đầu `Có <see cref="TalkDecision.EndTurn"/> vì dừng gửi đột ngột…`, hết ở `…xem spec chiều nói §4.2 và kết quả spike.`) bằng:
+
+```csharp
+/// Có pha <see cref="TalkDecision.Flush"/> vì dừng gửi đột ngột thì server giữ câu cuối lại chờ
+/// thêm tiếng — và trả nó ra ở ĐẦU lượt sau. <c>audioStreamEnd</c> không có tác dụng trên model
+/// live-translate; im lặng thật thì có. Xem spec chiều nói §4.2 và kết quả spike.
+```
+
+(c) Thay trường + hàm dựng:
+
+```csharp
+    private readonly TimeSpan _tail;
+```
+```csharp
+    public PushToTalkGate(TimeSpan tail) => _tail = tail;
+```
+
+bằng:
+
+```csharp
+    private readonly TimeSpan _tail;
+    private readonly TimeSpan _flush;
+```
+```csharp
+    /// <param name="flush">Thời gian gửi số 0 sau đuôi. 0 = báo hết lượt ngay khi hết đuôi.</param>
+    public PushToTalkGate(TimeSpan tail, TimeSpan flush = default)
+    {
+        _tail = tail;
+        _flush = flush;
+    }
+```
+
+(d) Trong `Next`, thay:
+
+```csharp
+        _releasedAt ??= now;
+        if (now - _releasedAt.Value < _tail) return TalkDecision.Send;
+```
+
+bằng:
+
+```csharp
+        _releasedAt ??= now;
+        var sinceRelease = now - _releasedAt.Value;
+        if (sinceRelease < _tail) return TalkDecision.Send;
+        if (sinceRelease < _tail + _flush) return TalkDecision.Flush;
+```
+
+Run: `dotnet test --nologo -v q --filter "FullyQualifiedName~PushToTalkGate"`
+Expected: 9 xanh (6 cũ + 3 mới).
+
+- [ ] **Step 3: Tạo `KeyState`**
 
 `src/LiveTranslate/Input/KeyState.cs` (mẫu P/Invoke giống `src/VirtualMicTts/Input/Win32ModifierKeyProbe.cs`):
 
@@ -1420,7 +1465,7 @@ internal static class KeyState
 }
 ```
 
-- [ ] **Step 2: Hàm dựng engine nhận `talkHeld` và `tailMs`**
+- [ ] **Step 4: Hàm dựng engine nhận `talkHeld` và `tailMs`**
 
 Trong `src/LiveTranslate/TranslateEngine.cs`:
 
@@ -1429,6 +1474,12 @@ Trong `src/LiveTranslate/TranslateEngine.cs`:
 ```csharp
     private readonly Func<bool>? _talkHeld;
     private readonly TimeSpan _tail;
+
+    /// <summary>
+    /// Sau đuôi nhả phím, gửi chừng này số 0 đúng nhịp để server trả nốt câu cuối. 1000 ms là giá
+    /// trị đã đo (spike chiều nói): ra trọn câu sau ~1,9s; <c>audioStreamEnd</c> thì không.
+    /// </summary>
+    private static readonly TimeSpan FlushAfterTalk = TimeSpan.FromMilliseconds(1000);
 ```
 
 (b) Thay hàm dựng:
@@ -1465,14 +1516,14 @@ bằng:
     }
 ```
 
-- [ ] **Step 3: `RunAsync` tạo cổng phím một lần cho cả buổi**
+- [ ] **Step 5: `RunAsync` tạo cổng phím một lần cho cả buổi**
 
 Trong `RunAsync`, sau dòng `var stopwatch = Stopwatch.StartNew();` thêm:
 
 ```csharp
 
         // Tạo MỘT lần ngoài vòng phiên: giữ phím qua mốc xoay phiên 510s vẫn là cùng một lượt nói.
-        var ptt = _talkHeld is null ? null : new PushToTalkGate(_tail);
+        var ptt = _talkHeld is null ? null : new PushToTalkGate(_tail, FlushAfterTalk);
 ```
 
 và đổi lời gọi
@@ -1489,7 +1540,7 @@ thành
                     .ConfigureAwait(false);
 ```
 
-- [ ] **Step 4: `PumpSendAsync` hỏi phím trước `EnergyGate`**
+- [ ] **Step 6: `PumpSendAsync` hỏi phím trước `EnergyGate`**
 
 Đổi chữ ký:
 
@@ -1522,6 +1573,7 @@ bằng:
 
             // Hỏi phím SAU khi đã đọc: không giữ phím vẫn phải đọc, không thì buffer 10 giây của
             // CaptureSource tích tiếng cũ và lần nhấn sau gửi câu lẩm bẩm của mấy giây trước.
+            var flush = false;
             if (ptt is not null)
             {
                 var decision = ptt.Next(_talkHeld!(), stopwatch.Elapsed);
@@ -1529,35 +1581,34 @@ bằng:
 
                 if (decision == TalkDecision.EndTurn)
                 {
-                    Log(stopwatch, "nhả phím — báo hết lượt");
-                    try
-                    {
-                        await session.SendAudioStreamEndAsync(ct).ConfigureAwait(false);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        Log(stopwatch, $"gửi hỏng: {ex.Message}");
-                        return;
-                    }
+                    Log(stopwatch, "nhả phím — hết lượt");
                     continue;
+                }
+
+                if (decision == TalkDecision.Flush)
+                {
+                    // Xoá tiếng mic vừa đọc: pha này gửi im lặng THẬT, không lọt tiếng nào sau khi
+                    // nhả phím. Bỏ qua EnergyGate — nó sẽ chặn chunk số 0 và làm lệch hangover.
+                    Array.Clear(chunk, 0, read);
+                    flush = true;
                 }
             }
 
-            if (!gate.ShouldSend(chunk.AsSpan(0, read), stopwatch.Elapsed)) continue;
+            if (!flush && !gate.ShouldSend(chunk.AsSpan(0, read), stopwatch.Elapsed)) continue;
 ```
 
-`talkHeld == null` (chiều nghe) thì khối mới bị bỏ qua hoàn toàn — hành vi cũ nguyên vẹn.
+Mỗi lần đọc gửi đúng một chunk số 0, theo nhịp `WirePacer` của vòng — KHÔNG gửi dồn 10 chunk một lúc (spike đo trên luồng đúng nhịp). `talkHeld == null` (chiều nghe) thì khối mới bị bỏ qua hoàn toàn — hành vi cũ nguyên vẹn.
 
-- [ ] **Step 5: Build + test**
+- [ ] **Step 7: Build + test**
 
 Run: `dotnet build --nologo -v q && dotnet test --nologo -v q`
-Expected: 0 error; LiveTranslate.Tests **116** xanh, VirtualMicTts.Tests 168. `git diff 03ca547 -- tests | grep '^-[^-]'` không in gì.
+Expected: 0 error; LiveTranslate.Tests **118** xanh, VirtualMicTts.Tests 168. `git diff 03ca547 -- tests | grep '^-[^-]'` không in gì.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 8: Commit**
 
 ```bash
-git add src/LiveTranslate/Input/KeyState.cs src/LiveTranslate/TranslateEngine.cs
-git commit -m "feat: engine nhan phim push-to-talk, nha phim thi gui audioStreamEnd
+git add src/LiveTranslate/Core/PushToTalkGate.cs tests/LiveTranslate.Tests/PushToTalkGateFlushTests.cs src/LiveTranslate/Input/KeyState.cs src/LiveTranslate/TranslateEngine.cs
+git commit -m "feat: engine nhan phim push-to-talk, nha phim thi gui 1s so 0
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
@@ -2128,7 +2179,7 @@ public sealed class TrayApp : IDisposable
 - [ ] **Step 3: Build + test**
 
 Run: `dotnet build --nologo -v q && dotnet test --nologo -v q`
-Expected: 0 error, 0 warning mới; LiveTranslate.Tests **116** xanh, VirtualMicTts.Tests 168. `git diff 03ca547 -- tests | grep '^-[^-]'` không in gì. `git diff 03ca547 -- src/LiveTranslate/settings.json` không in gì.
+Expected: 0 error, 0 warning mới; LiveTranslate.Tests **118** xanh, VirtualMicTts.Tests 168. `git diff 03ca547 -- tests | grep '^-[^-]'` không in gì. `git diff 03ca547 -- src/LiveTranslate/settings.json` không in gì.
 
 - [ ] **Step 4: Chạy thử chiều nghe (không cần VB-CABLE A+B)**
 
@@ -2200,11 +2251,12 @@ Người dùng làm; agent chuẩn bị `settings.json` có `speak` trong `bin/`
 **Files:** không có thay đổi code. Kết quả ghi vào cuối `docs/superpowers/specs/2026-10-12-live-translate-speak-spike-run.txt` dưới tiêu đề `Checklist tay`.
 
 - [ ] **Step 1:** File `settings.json` cũ, không có `speak`: chiều nghe chạy như trước, nút nói bị mờ.
-- [ ] **Step 2:** Chiều nói một mình: giữ phím nói tiếng Việt, nghe tiếng Nhật trên `CABLE-A Output` ("Listen to this device" của Windows hoặc app ghi âm). Nhả phím giữa câu → câu cuối vẫn ra. Log có `nhả phím — báo hết lượt`.
+- [ ] **Step 2:** Chiều nói một mình: giữ phím nói tiếng Việt, nghe tiếng Nhật trên `CABLE-A Output` ("Listen to this device" của Windows hoặc app ghi âm). Nhả phím giữa câu → câu cuối vẫn ra. Câu cuối ra trong ~2s sau khi nhả (1s số 0 đẩy nó ra — mới đo một lần trong spike), và KHÔNG rò sang đầu lượt nói sau. Log có `nhả phím — hết lượt`.
 - [ ] **Step 3:** Không giữ phím, nói to → không có gì ra `CABLE-A`, `…_noi.log` không có dòng `GỐC`.
 - [ ] **Step 4:** Hai chiều cùng lúc trong một cuộc họp thử: không vọng, không dịch ngược tiếng Nhật về tai.
 - [ ] **Step 5:** Rút mic giữa chừng → chỉ chiều nói báo lỗi kèm câu "Bạn đang bị câm trong cuộc họp"; chiều nghe chạy tiếp.
 - [ ] **Step 6:** Giữ phím qua mốc xoay phiên 510s → không mất đoạn nào trong transcript.
+- [ ] **Step 6b:** Mic nhiều hơn 2 kênh (mic array) chạy được qua resampler; mic bị tắt bởi Windows Privacy hoặc mute cứng → báo lỗi rõ, không treo.
 - [ ] **Step 7: Commit kết quả**
 
 ```bash

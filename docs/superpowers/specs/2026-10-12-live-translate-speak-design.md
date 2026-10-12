@@ -146,8 +146,6 @@ Hàm này nằm trên `SpeakSettings` (`AppSettings ApplyTo(AppSettings shared)`
 |---|---|
 | `Audio/LoopbackSource.cs` → `Audio/CaptureSource.cs` | Hàm dựng `(MMDevice device, bool loopback)`; trường `_capture` đổi kiểu thành `WasapiCapture` (lớp cha của `WasapiLoopbackCapture` trong NAudio). Buffer, resampler, `Fault` giữ nguyên — hai bẫy `ReadFully`/MediaFoundation y hệt nhau ở mic thật. |
 | `Audio/DeviceLookup.cs` | `Find(enumerator, DataFlow, match)` và `ActiveNames(enumerator, DataFlow)` thay cho hai hàm `…Render…`. Mọi chỗ gọi cũ (`TrayApp`, `Program.cs`) truyền `DataFlow.Render`. |
-| `Core/LiveMessages.cs` | Thêm `AudioStreamEnd()` → `{"realtimeInput":{"audioStreamEnd":true}}`. |
-| `Net/LiveSession.cs` | Thêm `SendAudioStreamEndAsync` → `SendTextAsync(LiveMessages.AudioStreamEnd())`. Chỉ gọi từ vòng gửi, cùng chỗ với `SendAudioAsync`, nên không có hai lần gửi chồng nhau trên WebSocket. |
 | `TranslateEngine.cs` | Tham số tuỳ chọn `Func<bool>? talkHeld` và `int tailMs`. `null` = hành vi chiều 1 nguyên vẹn. Xem 4.2. |
 | `TranscriptLog.cs` | `FileNameFor(at, suffix)` và `Create(directory, now, suffix)` → `2026-10-12_093000_nghe.log` / `_noi.log`. Hai chiều bật cùng giây không đè file nhau. |
 | `Config/*` | Mục 3. `SettingsWriter.PatchDeviceMatch` nhận đường dẫn chấm: `"speak.capture"`. |
@@ -156,11 +154,11 @@ Hàm này nằm trên `SpeakSettings` (`AppSettings ApplyTo(AppSettings shared)`
 ### 4.2 `PushToTalkGate` — mới, `Core/`, thuần logic
 
 ```csharp
-public enum TalkDecision { Drop, Send, EndTurn }
+public enum TalkDecision { Drop, Send, Flush, EndTurn }
 
 public sealed class PushToTalkGate
 {
-    public PushToTalkGate(TimeSpan tail);
+    public PushToTalkGate(TimeSpan tail, TimeSpan flush = default);
     public TalkDecision Next(bool held, TimeSpan now);
 }
 ```
@@ -169,13 +167,16 @@ public sealed class PushToTalkGate
 |---|---|
 | Đang giữ | `Send` |
 | Vừa nhả, chưa quá `tail` | `Send` |
-| Lần đầu tiên quá `tail` sau một lượt có gửi | `EndTurn` (đúng một lần) |
+| Đã quá `tail`, chưa quá `tail + flush` | `Flush` — gửi chunk số 0 thay cho tiếng mic |
+| Lần đầu tiên quá `tail + flush` sau một lượt có gửi | `EndTurn` (đúng một lần, bỏ chunk) |
 | Còn lại (chưa từng giữ, hoặc đã `EndTurn`) | `Drop` |
 
 **Vì sao có đuôi:** mic có độ trễ vài chục mili-giây và người dùng hay nhả phím trước khi dứt
-âm cuối. **Vì sao có `EndTurn`:** dừng gửi đột ngột thì server không thấy câu đã hết và có thể
-giữ câu cuối lại chờ thêm tiếng. `audioStreamEnd` là tín hiệu của Live API cho đúng tình huống
-"mic tắt". **Chưa được đo trên model `live-translate`** — xem Task 0.
+âm cuối. **Vì sao có `Flush`:** dừng gửi đột ngột thì server giữ câu cuối lại chờ
+thêm tiếng — và trả nó ra ở ĐẦU lượt nói sau, kể cả 3 phút sau. Spike (Task 0) đo: `audioStreamEnd`
+được nhận nhưng không có tác dụng trên model `live-translate`; 1000 ms số 0 gửi đúng nhịp thì ra trọn
+câu sau ~1,9s. Engine dùng `flush = 1000 ms` (hằng). Chunk `Flush` là số 0 THẬT — tiếng mic
+đọc được trong pha này bị xoá, nên sau khi nhả phím không một byte tiếng thật nào được gửi.
 
 Vòng gửi của engine khi `talkHeld` khác null:
 
@@ -183,7 +184,8 @@ Vòng gửi của engine khi `talkHeld` khác null:
 pacer.MayProduce → Read (LUÔN đọc) → pacer.Produced
   → ptt.Next(talkHeld(), now):
        Drop    → bỏ chunk
-       EndTurn → bỏ chunk, gửi audioStreamEnd
+       Flush   → xoá chunk về số 0 → gửi (BỎ QUA EnergyGate: nó chặn im lặng)
+       EndTurn → bỏ chunk, ghi log
        Send    → EnergyGate → gửi
 ```
 
@@ -230,7 +232,7 @@ nếu dài. Lỗi đầy đủ vẫn đi qua hộp thoại như hiện nay.
 1. Bấm "Bật dịch nói" → kiểm `ValidateBeforeStart` → tìm mic (`DataFlow.Capture`) và
    `CABLE-A Input` (`DataFlow.Render`) → không thấy thì báo, **không tự chọn thiết bị khác**.
 2. Mở phiên với `targetLanguageCode = ja`, giữ ấm suốt lúc bật, tự xoay ở 510s như chiều 1.
-3. Giữ phím → gửi; nhả → đuôi `tailMs` → `audioStreamEnd`.
+3. Giữ phím → gửi; nhả → đuôi `tailMs` → 1s số 0 đúng nhịp → hết lượt.
 4. Audio 24 kHz về → `TranslateStreamPlayer` → `CABLE-A Input` → app họp.
 5. Transcript `GỐC`/`DỊCH` vào `…_noi.log`.
 
@@ -256,8 +258,10 @@ Code spike là đồ bỏ, không vào repo. Ghi kết quả vào `2026-10-12-li
    `audioStreamEnd`. Server trả trọn bản dịch câu cuối không, và trong bao lâu? So với: dừng
    gửi mà không gửi gì; dừng gửi rồi gửi 1s im lặng. Nếu `audioStreamEnd` bị từ chối (1007) hoặc
    không có tác dụng mà im lặng thì có → `EndTurn` đổi thành "gửi N ms số 0", sửa spec trước.
+   **Kết quả:** không 1007 nhưng không tác dụng; 1s im lặng thì có → pha `Flush` (4.2).
 2. **Hai phiên song song trên một key AI Studio:** mở hai phiên, giữ 2 phút. Nếu phiên thứ hai
    bị từ chối → thiết kế B không chạy được trên key này; dừng và báo người dùng.
+   **Kết quả:** chạy được — hai phiên cùng dịch, sống qua 90s im lặng.
 
 ### Unit test (TDD)
 
@@ -270,7 +274,7 @@ Code spike là đồ bỏ, không vào repo. Ghi kết quả vào `2026-10-12-li
   giữ của chung, `Speak` của kết quả là null.
 - `SettingsWriter.PatchDeviceMatch("speak.capture")`: tạo mục lồng khi chưa có, giữ khoá lạ và
   `apiKey`, không phân biệt hoa thường ở cả hai cấp.
-- `LiveMessages.AudioStreamEnd`: đúng hình dạng JSON.
+- `PushToTalkGate` pha `Flush`: biên `tail`/`tail + flush`, giữ lại giữa flush thì tiếp tục lượt cũ, `tail = 0`.
 - `TranscriptLog.FileNameFor` có hậu tố.
 - Toàn bộ test chiều 1 hiện có phải xanh không sửa — bằng chứng chiều 1 không đổi.
 
@@ -294,5 +298,5 @@ hai chiều ≈ 344 MB/giờ tải xuống. Gửi lên của chiều nói chỉ 
 1. **Câm khi chiều nói chết** — không bypass; giảm nhẹ bằng thông điệp ở 6. Trước buổi quan
    trọng phải biết cách đổi mic trong app họp.
 2. **Phím không bị nuốt** — chọn sai phím là vừa nói vừa kích hoạt chức năng của app đang focus.
-3. **`audioStreamEnd` và hai phiên song song** — chưa đo; Task 0.
+3. **1s số 0 đủ đẩy câu cuối** — mới đo một lần (spike); checklist tay kiểm lại với giọng thật.
 4. **Độ trễ đổi lượt 1–2s** — bản chất của phiên dịch (spec v1 §10.4.2), không sửa bằng code.
