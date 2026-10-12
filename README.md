@@ -77,6 +77,41 @@ ngắt giữa thao tác servicing có thể để lại trạng thái dở dang 
 **Giới hạn đã biết:** tiếng Việt viết KHÔNG DẤU sẽ bị đọc bằng giọng tiếng Anh, vì không có
 tín hiệu nào để nhận ra nó là tiếng Việt.
 
+## LiveTranslate — chiều nói (mic → tiếng Nhật)
+
+Chiều nói dịch tiếng của bạn từ mic thật sang tiếng Nhật rồi bơm vào micro ảo mà app họp nghe.
+Chạy song song với chiều nghe, trong cùng một app khay.
+
+**Cần cài thêm VB-CABLE A+B** (sợi VB-CABLE gốc đã dành cho chiều nghe). Định tuyến:
+
+```
+App họp loa ra ─▶ CABLE Input ─loopback─▶ [nghe] ─▶ Gemini(vi) ─▶ Headphones
+Micro thật ──────────capture───────────▶ [nói]  ─▶ Gemini(ja) ─▶ CABLE-A Input
+                                     App họp mic ◀── CABLE-A Output ◀──┘
+```
+
+Trong app họp: loa = `CABLE Input`, mic = `CABLE-A Output`.
+
+Bật bằng cách thêm mục `speak` vào `settings.json` (hoặc chọn mic trong menu khay → "Mic",
+app tự tạo mục này):
+
+```jsonc
+"speak": {
+  "targetLanguageCode": "ja",
+  "capture": { "deviceMatch": "Microphone (AB13X" },   // mic thật — bắt buộc, không có mặc định
+  "output":  { "deviceMatch": "CABLE-A Input" },
+  "pushToTalk": { "key": "F8", "tailMs": 300 }
+}
+```
+
+- **Giữ phím để nói** (mặc định `F8`), nhả ra là câu được dịch nốt. Không giữ thì không gửi gì.
+- **Phím KHÔNG bị nuốt**: nó vẫn tới app đang focus. Chọn phím app họp không dùng.
+- `pushToTalk.tailMs` — tăng lên nếu mất chữ cuối câu khi nhả phím sớm.
+- **Chiều nói dừng = bạn bị câm trong cuộc họp**: app họp chỉ nghe `CABLE-A Output`. Khi app báo
+  "Dịch nói đã dừng", đổi mic của app họp về mic thật. Trước buổi quan trọng hãy biết sẵn cách đổi.
+- Phiên chiều nói giữ ấm suốt lúc bật: ~172 MB/giờ tải xuống kể cả khi không nói.
+- Transcript ghi ở thư mục `logs`, file `…_nghe.log` và `…_noi.log`.
+
 ## Phát triển
 
 ```bash
