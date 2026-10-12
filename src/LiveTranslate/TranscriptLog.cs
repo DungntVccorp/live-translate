@@ -24,13 +24,16 @@ public sealed class TranscriptLog : IDisposable
 
     public string Path { get; }
 
-    public static string FileNameFor(DateTime at) =>
-        at.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture) + ".log";
+    /// <param name="suffix">Tên chiều ("nghe"/"noi"). Hai chiều bật cùng giây không được đè file nhau.</param>
+    public static string FileNameFor(DateTime at, string? suffix = null) =>
+        at.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture)
+        + (string.IsNullOrEmpty(suffix) ? "" : "_" + suffix)
+        + ".log";
 
-    public static TranscriptLog Create(string directory, DateTime now)
+    public static TranscriptLog Create(string directory, DateTime now, string? suffix = null)
     {
         Directory.CreateDirectory(directory);
-        var path = System.IO.Path.Combine(directory, FileNameFor(now));
+        var path = System.IO.Path.Combine(directory, FileNameFor(now, suffix));
 
         // UTF-8 tường minh: transcript là tiếng Việt có dấu, và codepage mặc định của Windows
         // sẽ biến chúng thành cháo chữ.
