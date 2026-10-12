@@ -2251,7 +2251,7 @@ Người dùng làm; agent chuẩn bị `settings.json` có `speak` trong `bin/`
 **Files:** không có thay đổi code. Kết quả ghi vào cuối `docs/superpowers/specs/2026-10-12-live-translate-speak-spike-run.txt` dưới tiêu đề `Checklist tay`.
 
 - [ ] **Step 1:** File `settings.json` cũ, không có `speak`: chiều nghe chạy như trước, nút nói bị mờ.
-- [ ] **Step 2:** Chiều nói một mình: giữ phím nói tiếng Việt, nghe tiếng Nhật trên `CABLE-A Output` ("Listen to this device" của Windows hoặc app ghi âm). Nhả phím giữa câu → câu cuối vẫn ra. Câu cuối ra trong ~2s sau khi nhả (1s số 0 đẩy nó ra — mới đo một lần trong spike), và KHÔNG rò sang đầu lượt nói sau. Log có `nhả phím — hết lượt`.
+- [ ] **Step 2:** Chiều nói một mình: giữ phím nói tiếng Việt, nghe tiếng Nhật trên `CABLE-A Output` ("Listen to this device" của Windows hoặc app ghi âm). Nhả phím giữa câu → câu cuối vẫn ra. Câu cuối ra trong ~3s sau khi nhả (1s bù trễ resampler + 1s số 0 — mới đo một lần trong spike), âm tiết cuối KHÔNG bị mất, và KHÔNG rò sang đầu lượt nói sau. Log có `nhả phím — hết lượt`.
 - [ ] **Step 3:** Không giữ phím, nói to → không có gì ra `CABLE-A`, `…_noi.log` không có dòng `GỐC`.
 - [ ] **Step 4:** Hai chiều cùng lúc trong một cuộc họp thử: không vọng, không dịch ngược tiếng Nhật về tai.
 - [ ] **Step 5:** Rút mic giữa chừng → chỉ chiều nói báo lỗi kèm câu "Bạn đang bị câm trong cuộc họp"; chiều nghe chạy tiếp.

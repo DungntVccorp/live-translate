@@ -33,6 +33,17 @@ public sealed class TranslateEngine
     /// </summary>
     private static readonly TimeSpan FlushAfterTalk = TimeSpan.FromMilliseconds(1000);
 
+    /// <summary>
+    /// Tiếng ra khỏi <c>CaptureSource</c> trễ ~1s so với lúc thu: <c>MediaFoundationResampler</c> kéo
+    /// nguồn từng khối 1 giây (sourceBuffer = AverageBytesPerSecond, cố định trong NAudio). Phím thì
+    /// xét theo giờ thực, nên đuôi phải cộng thêm chừng này — không thì ~0,7s cuối câu thành số 0.
+    /// </summary>
+    /// <remarks>
+    /// ponytail: hằng ước lượng (đo 0,75–1,05s), checklist tay Step 2 bắt nếu lệch. Muốn bỏ hẳn
+    /// độ trễ thì thay resampler bằng WdlResamplingSampleProvider — đụng cả chiều nghe.
+    /// </remarks>
+    private static readonly TimeSpan ResamplerLag = TimeSpan.FromMilliseconds(1000);
+
     private readonly object _handleGate = new();
     private string? _resumeHandle;
 
@@ -73,7 +84,7 @@ public sealed class TranslateEngine
         var stopwatch = Stopwatch.StartNew();
 
         // Tạo MỘT lần ngoài vòng phiên: giữ phím qua mốc xoay phiên 510s vẫn là cùng một lượt nói.
-        var ptt = _talkHeld is null ? null : new PushToTalkGate(_tail, FlushAfterTalk);
+        var ptt = _talkHeld is null ? null : new PushToTalkGate(_tail + ResamplerLag, FlushAfterTalk);
 
         try
         {
