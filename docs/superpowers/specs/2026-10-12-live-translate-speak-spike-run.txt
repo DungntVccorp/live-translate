@@ -1,0 +1,206 @@
+Spike chiều nói — 2026-10-12, model models/gemini-3.5-live-translate-preview, target ja.
+Âm thanh: speech16k.wav (câu tiếng Anh ~8s), gửi 3200 B mỗi 100 ms như LiveMessages.AudioChunk.
+1. audioStreamEnd: server nhận (không có CLOSE 1007) nhưng KHÔNG có tác dụng — `end` và `none` cùng
+   cụt mệnh đề cuối ("移行の担当" / "データベースの移行", thiếu "…を決めます。"). Gửi 1s số 0 (`silence`)
+   thì ra trọn câu ("移行の担当を決めます。") sau ~1,9s kể từ lúc dừng nói. Phần đuôi bị giữ lại sẽ
+   rò sang ĐẦU lượt sau (twoturns 10, twoturns 180, parallel A/B: lượt hai mở đầu bằng "…ます。" /
+   "を担当するかを決めます。" của lượt một — kể cả sau 3 phút).
+2. Hai phiên song song: chạy được — A và B cùng setupComplete, cùng dịch hai lượt, cùng đóng 1000.
+3. Lượt hai sau 10s / 180s im (và 90s ở parallel): phiên sống, dịch bình thường.
+   Không phiên nào gửi turnComplete.
+Kết luận: sửa spec — EndTurn = gửi 1000 ms số 0 đúng nhịp (bỏ qua EnergyGate), bỏ audioStreamEnd; rồi đi tiếp.
+
+=== end ===
+[    0.7s] - setupComplete
+[    1.4s] - bắt đầu nói
+[    5.0s] - GỐC  Good morning, everyone.
+[    5.3s] - DỊCH 皆さん、おはよう
+[    5.6s] - GỐC   Today we will
+[    6.0s] - DỊCH ございます。
+[    6.5s] - GỐC   review the release
+[    6.7s] - DỊCH 今日はリリース
+[    7.6s] - GỐC   schedule and decide who
+[    8.0s] - DỊCH スケジュールを確認
+[    8.6s] - GỐC   owns the database
+[    8.9s] - DỊCH し、データベース
+[    9.3s] - dừng nói
+[    9.3s] - gửi audioStreamEnd
+[    9.9s] - GỐC   migration.
+[   10.0s] - DỊCH 移行の担当
+[   24.4s] - CLOSE 1000 NormalClosure — 
+=== none ===
+[    0.5s] - setupComplete
+[    1.2s] - bắt đầu nói
+[    4.4s] - GỐC  Good morning, everyone.
+[    4.6s] - DỊCH 皆さん、おはよう
+[    5.3s] - GỐC   Today we will
+[    5.5s] - DỊCH ございます。
+[    6.2s] - GỐC   review the release
+[    6.6s] - DỊCH 今日はリリース
+[    7.3s] - GỐC   schedule and decide who
+[    7.5s] - DỊCH スケジュールを確認
+[    8.4s] - GỐC   owns the database
+[    8.7s] - DỊCH し、誰が
+[    9.1s] - dừng nói
+[    9.1s] - dừng gửi, không báo gì
+[    9.5s] - GỐC   migration.
+[    9.7s] - DỊCH データベースの移行
+[   24.2s] - CLOSE 1000 NormalClosure — 
+=== silence ===
+[    0.4s] - setupComplete
+[    1.2s] - bắt đầu nói
+[    4.5s] - GỐC  Good morning, everyone.
+[    4.8s] - DỊCH 皆さん、おはよう
+[    5.1s] - GỐC   Today we will
+[    5.5s] - DỊCH ございます。
+[    6.2s] - GỐC   review the release
+[    6.5s] - DỊCH 今日はリリース
+[    7.3s] - GỐC   schedule and decide who
+[    7.8s] - DỊCH スケジュールを確認
+[    8.3s] - GỐC   owns the database
+[    8.8s] - DỊCH し、データベース
+[    9.1s] - dừng nói
+[    9.1s] - gửi 1s im lặng
+[    9.7s] - GỐC   migration.
+[    9.8s] - DỊCH 移行の担当を
+[   11.0s] - DỊCH 決めます。
+[   25.2s] - CLOSE 1000 NormalClosure — 
+=== twoturns 10 ===
+[    0.5s] - setupComplete
+[    1.2s] - bắt đầu nói
+[    4.6s] - GỐC  Good morning, everyone.
+[    4.8s] - DỊCH 皆さん、おはよう
+[    5.2s] - GỐC   Today we will
+[    5.5s] - DỊCH ございます。
+[    6.3s] - GỐC   review the release
+[    6.5s] - DỊCH 今日はリリース
+[    7.4s] - GỐC   schedule and decide who
+[    7.7s] - DỊCH スケジュールを確認
+[    8.4s] - GỐC   owns the database
+[    8.8s] - DỊCH し、データベース
+[    9.1s] - dừng nói
+[    9.1s] - gửi audioStreamEnd
+[    9.1s] - chờ 10s không gửi gì
+[    9.5s] - GỐC   migration.
+[    9.8s] - DỊCH 移行の担当を決め
+[   19.1s] - lượt hai: bắt đầu nói
+[   20.8s] - GỐC   Good morning,
+[   21.0s] - DỊCH ます。皆さん、
+[   21.8s] - GỐC   everyone.
+[   22.0s] - DỊCH おはようございます。
+[   22.9s] - GỐC   Today we will
+[   23.2s] - DỊCH 今日は
+[   24.0s] - GỐC   review the release
+[   24.4s] - DỊCH リリーススケジュールの
+[   25.2s] - GỐC   schedule and decide who
+[   25.5s] - DỊCH 確認と、
+[   26.2s] - GỐC   owns the database
+[   26.6s] - DỊCH データベース移行
+[   27.0s] - gửi audioStreamEnd
+[   27.4s] - GỐC   migration.
+[   27.7s] - DỊCH の担当を決めます。
+[   42.0s] - CLOSE 1000 NormalClosure — 
+=== twoturns 180 ===
+[    0.5s] - setupComplete
+[    1.3s] - bắt đầu nói
+[    4.4s] - GỐC  Good morning, everyone.
+[    4.7s] - DỊCH 皆さん、おはよう
+[    5.1s] - GỐC   Today we will
+[    5.4s] - DỊCH ございます。
+[    6.2s] - GỐC   review the release
+[    6.4s] - DỊCH 今日はリリース
+[    7.4s] - GỐC   schedule and decide who
+[    7.7s] - DỊCH スケジュールを確認
+[    8.4s] - GỐC   owns the database
+[    8.6s] - DỊCH し、誰が
+[    9.1s] - dừng nói
+[    9.1s] - gửi audioStreamEnd
+[    9.1s] - chờ 180s không gửi gì
+[    9.7s] - GỐC   migration.
+[    9.9s] - DỊCH データベースの移行
+[  189.1s] - lượt hai: bắt đầu nói
+[  190.8s] - GỐC   Good morning,
+[  191.2s] - DỊCH を担当するかを決め
+[  191.9s] - GỐC   everyone.
+[  192.2s] - DỊCH ます。皆さん、
+[  192.9s] - GỐC   Today we will
+[  193.2s] - DỊCH おはようございます。
+[  194.0s] - GỐC   review the release
+[  194.1s] - DỊCH 今日は
+[  195.1s] - GỐC   schedule and decide who
+[  195.4s] - DỊCH リリーススケジュールを
+[  196.2s] - GỐC   owns the database
+[  196.5s] - DỊCH 確認し、誰が
+[  197.0s] - gửi audioStreamEnd
+[  197.3s] - GỐC   migration.
+[  197.7s] - DỊCH データベースの移行
+[  212.1s] - CLOSE 1000 NormalClosure — 
+=== parallel ===
+[    0.5s] B setupComplete
+[    0.5s] A setupComplete
+[    1.3s] B bắt đầu nói
+[    1.3s] A bắt đầu nói
+[    4.6s] A GỐC  Good morning, everyone.
+[    4.7s] B GỐC  Good morning, everyone.
+[    4.8s] A DỊCH 皆さん、おはよう
+[    4.8s] B DỊCH 皆さん、おはよう
+[    5.3s] A GỐC   Today we will
+[    5.3s] B GỐC   Today we will
+[    5.7s] A DỊCH ございます。
+[    5.7s] B DỊCH ございます。
+[    6.2s] A GỐC   review the release
+[    6.4s] B GỐC   review the release
+[    6.5s] A DỊCH 今日はリリース
+[    6.5s] B DỊCH 今日はリリース
+[    7.3s] B GỐC   schedule and decide who
+[    7.4s] A GỐC   schedule and decide who
+[    7.8s] B DỊCH スケジュールを確認
+[    7.9s] A DỊCH スケジュールを確認
+[    8.5s] B GỐC   owns the database
+[    8.5s] A GỐC   owns the database
+[    8.7s] B DỊCH し、誰が
+[    8.9s] A DỊCH し、誰が
+[    9.1s] B dừng nói
+[    9.1s] A dừng nói
+[    9.1s] B gửi audioStreamEnd
+[    9.1s] A gửi audioStreamEnd
+[    9.1s] B chờ 90s không gửi gì
+[    9.2s] A chờ 90s không gửi gì
+[    9.5s] B GỐC   migration.
+[    9.6s] A GỐC   migration.
+[    9.7s] B DỊCH データベースの移行
+[    9.9s] A DỊCH データベースの移行
+[   99.2s] A lượt hai: bắt đầu nói
+[   99.2s] B lượt hai: bắt đầu nói
+[  100.7s] B GỐC   Good morning,
+[  100.8s] A GỐC   Good morning,
+[  100.9s] A DỊCH を担当するかを
+[  101.0s] B DỊCH を担当するかを
+[  101.8s] A GỐC   everyone.
+[  101.8s] B GỐC   everyone.
+[  102.1s] B DỊCH 決めます。
+[  102.2s] A DỊCH 決めます。
+[  102.9s] B GỐC   Today we will
+[  102.9s] A GỐC   Today we will
+[  103.2s] A DỊCH 皆さん、おはよう
+[  103.3s] B DỊCH 今日は
+[  103.9s] B GỐC   review the release
+[  104.0s] A GỐC   review the release
+[  104.2s] B DỊCH リリーススケジュール
+[  104.2s] A DỊCH ございます。
+[  105.1s] A GỐC   schedule and decide who
+[  105.1s] B GỐC   schedule and decide who
+[  105.6s] A DỊCH 今日はリリース
+[  105.6s] B DỊCH を確認し、
+[  106.2s] A GỐC   owns the database
+[  106.4s] B GỐC   owns the database
+[  106.4s] A DỊCH スケジュールを確認
+[  106.5s] B DỊCH 誰がデータベース
+[  107.0s] B gửi audioStreamEnd
+[  107.0s] A gửi audioStreamEnd
+[  107.3s] A GỐC   migration.
+[  107.3s] B GỐC   migration.
+[  107.5s] B DỊCH の移行を担当するか
+[  107.6s] A DỊCH し、誰が
+[  122.1s] B CLOSE 1000 NormalClosure — 
+[  122.1s] A CLOSE 1000 NormalClosure — 
