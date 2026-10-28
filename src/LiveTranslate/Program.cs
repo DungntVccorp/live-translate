@@ -19,6 +19,20 @@ internal static class Program
         }
 
         var settingsPath = Path.Combine(AppContext.BaseDirectory, "settings.json");
+
+        switch (args.FirstOrDefault())
+        {
+            case "--file" when args.Length > 1:
+                FileTranslate.Run(args[1], settingsPath);
+                return;
+            case "--register":
+                FileTranslate.Register();
+                return;
+            case "--unregister":
+                FileTranslate.Unregister();
+                return;
+        }
+
         using var tray = new TrayApp(settingsPath);
         Application.Run();
     }
