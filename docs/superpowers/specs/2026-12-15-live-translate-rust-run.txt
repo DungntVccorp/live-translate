@@ -93,3 +93,13 @@ Chạy rust/target/release/live-translate.exe cạnh settings.json thật, rồi
  g. Rút tai nghe khi đang dịch → dải đỏ "thiết bị âm thanh đã ngắt…" + cửa sổ nổi lên; chiều kia
     chạy tiếp. Rút mic khi đang nói → kèm câu "bạn đang bị câm".
  h. Kiểm tra thiết bị (khi chiều nghe tắt): cửa sổ không đơ 8 giây, kết quả hiện bên dưới.
+
+Sau review toàn branch (2026-12-15)
+-----------------------------------
+- Mất 6 dB (I3) truy ra là lỗi thật: WaveFormat 1 kênh của crate wasapi mang mask FRONT_LEFT, nên
+  bản dịch CHỈ phát ra kênh trái (probe đọc max-kênh 0,5; trung bình hai kênh 0,25). Đã sửa: phát
+  đủ kênh của mix (nhân bản mono), bắt đủ kênh rồi lấy trung bình. selftest: đỉnh 0,500, ~440 Hz,
+  3,00 s → ĐẠT (nay đòi đỉnh 0,45–0,55). → Lần chạy listen ở Task 8 phát bản dịch một tai; checklist
+  tay mục d nên nghe lại cả hai tai.
+- Gửi audio theo chunk 3200 byte (I2). Tắt thoát ngay không chờ mạng (I1): --seconds 5 → "Đã tắt"
+  ở 5,0 s. Lỗi tự dừng hiện cả khi đang ở ⚙ Cài đặt (I4, soát bằng ảnh).

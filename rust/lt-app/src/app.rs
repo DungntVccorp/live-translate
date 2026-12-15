@@ -369,7 +369,9 @@ impl App {
 
     fn view(&self) -> Element<'_, Message> {
         if let Some(st) = &self.settings {
-            return settings_view(st);
+            // Lỗi làm dừng dịch phải thấy NGAY cả khi đang ở màn Cài đặt (cửa sổ đã tự nổi lên).
+            let errors: Vec<&String> = [&self.listen.error, &self.speak.error].into_iter().flatten().collect();
+            return settings_view(st, errors);
         }
         let mut page = column![].spacing(12).padding(14);
 
@@ -533,8 +535,12 @@ impl App {
     }
 }
 
-fn settings_view(st: &SettingsState) -> Element<'_, Message> {
-    let mut page = column![text("Cài đặt").size(20)].spacing(10).padding(14);
+fn settings_view<'a>(st: &'a SettingsState, errors: Vec<&'a String>) -> Element<'a, Message> {
+    let mut page = column![].spacing(10).padding(14);
+    for e in errors {
+        page = page.push(container(text(e)).padding(8).width(Length::Fill).style(container::danger));
+    }
+    page = page.push(text("Cài đặt").size(20));
     if !st.has_speak {
         page = page.push(text("Chọn mic ở thẻ Nói để bật phần chiều nói.").color(Color::from_rgb8(0x9a, 0xa0, 0xaa)));
     }
