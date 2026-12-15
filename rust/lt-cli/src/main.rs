@@ -1,0 +1,142 @@
+//! Binary console phục vụ phát triển, KHÔNG ship: chạy thật lõi trước khi có giao diện.
+//!
+//!   lt-cli devices
+//!   lt-cli probe [match="CABLE Input"] [seconds=12]
+//!   lt-cli loop <capture-match> <output-match> [--mic]
+
+use std::time::{Duration, Instant};
+
+use lt_core::audio::{self, probe, CaptureSource, Flow, StreamPlayer};
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.first().map(String::as_str) {
+        Some("devices") => devices(),
+        Some("probe") => probe_cmd(&args[1..]),
+        Some("loop") => loop_cmd(&args[1..]),
+        Some("selftest") => selftest(args.get(1).map(String::as_str).unwrap_or("Hi-Fi Cable Input")),
+        _ => Err("Dùng: lt-cli devices | probe [match] [giây] | loop <bắt> <phát> [--mic] | selftest [thiết bị phát]".into()),
+    };
+    if let Err(e) = result {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+}
+
+fn devices() -> Result<(), String> {
+    for (title, flow) in [("Phát (Render)", Flow::Render), ("Thu (Capture)", Flow::Capture)] {
+        println!("{title}:");
+        for name in audio::list_names(flow)? {
+            println!("  {name}");
+        }
+    }
+    Ok(())
+}
+
+fn find(flow: Flow, key: &str, pattern: &str) -> Result<audio::Device, String> {
+    audio::find(flow, pattern).map_err(|e| match e {
+        audio::FindError::NotFound { available } => audio::not_found_message(key, pattern, &available),
+        audio::FindError::Os(e) => e,
+    })
+}
+
+fn probe_cmd(args: &[String]) -> Result<(), String> {
+    let pattern = args.first().map(String::as_str).unwrap_or("CABLE Input");
+    let seconds: u64 = args.get(1).map(|s| s.parse().map_err(|_| "số giây không hợp lệ")).transpose()?.unwrap_or(12);
+    let device = find(Flow::Render, "match", pattern)?;
+    let result = probe::measure(device, Duration::from_secs(seconds))?;
+    print!("{}", result.report(seconds));
+    Ok(())
+}
+
+/// Bắt từ một thiết bị rồi phát thẳng ra thiết bị khác trong 10 giây: nghe tận tai rằng cả hai
+/// nửa đường âm thanh đều đúng (không méo, không sai cao độ), và rút thiết bị thì báo lỗi.
+fn loop_cmd(args: &[String]) -> Result<(), String> {
+    let [capture_match, output_match, rest @ ..] = args else {
+        return Err("Dùng: lt-cli loop <bắt> <phát> [--mic]".into());
+    };
+    let mic = rest.iter().any(|a| a == "--mic");
+    let capture_flow = if mic { Flow::Capture } else { Flow::Render };
+
+    let source = CaptureSource::start(find(capture_flow, "bắt", capture_match)?, !mic)?;
+    let sink = StreamPlayer::start(find(Flow::Render, "phát", output_match)?)?;
+    println!("bắt {} → phát {} trong 10 giây", source.device_name(), sink.device_name());
+
+    let started = Instant::now();
+    let mut chunk = [0u8; 3200];
+    let mut total = 0usize;
+    while started.elapsed() < Duration::from_secs(10) {
+        if let Some(f) = source.fault().or_else(|| sink.fault()) {
+            return Err(format!("thiết bị âm thanh đã ngắt: {f}"));
+        }
+        let n = source.read(&mut chunk);
+        if n == 0 {
+            std::thread::sleep(Duration::from_millis(10));
+            continue;
+        }
+        total += n;
+        sink.write(&upsample_16k_to_24k(&chunk[..n]));
+    }
+    println!("đã chuyển {total} byte (kỳ vọng ~320000 với nguồn luôn chảy)");
+    Ok(())
+}
+
+/// Kiểm không cần tai: phát tone 440 Hz (24 kHz, đúng định dạng API trả về) vào một thiết bị phát,
+/// đồng thời bắt loopback CHÍNH thiết bị đó (ra 16 kHz, đúng định dạng gửi lên). Tần số đo lại
+/// phải ~440 Hz: sai tần số mẫu ở bất kỳ nửa nào thì cao độ lệch theo tỉ lệ (vd 293 hoặc 660).
+fn selftest(pattern: &str) -> Result<(), String> {
+    let device = find(Flow::Render, "thiết bị", pattern)?;
+    let sink = StreamPlayer::start(device.clone())?;
+    let source = CaptureSource::start(device, true)?;
+    println!("phát tone 440 Hz vào {} và bắt loopback lại trong 3 giây", sink.device_name());
+
+    // 3 giây tone 440 Hz, biên độ 0,5, PCM i16 LE 24 kHz.
+    let tone: Vec<u8> = (0..24_000 * 3)
+        .flat_map(|i| {
+            let v = (i as f32 * 440.0 * std::f32::consts::TAU / 24_000.0).sin() * 0.5 * i16::MAX as f32;
+            (v as i16).to_le_bytes()
+        })
+        .collect();
+    sink.write(&tone);
+
+    let started = Instant::now();
+    let mut captured = Vec::new();
+    let mut chunk = [0u8; 3200];
+    while started.elapsed() < Duration::from_millis(3500) {
+        if let Some(f) = source.fault().or_else(|| sink.fault()) {
+            return Err(format!("thiết bị âm thanh đã ngắt: {f}"));
+        }
+        let n = source.read(&mut chunk);
+        captured.extend_from_slice(&chunk[..n]);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let samples: Vec<f32> = captured.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+    let first = samples.iter().position(|s| s.abs() >= 0.05).unwrap_or(0);
+    let last = samples.iter().rposition(|s| s.abs() >= 0.05).unwrap_or(0);
+    let loud: Vec<f32> = samples.get(first..=last).unwrap_or_default().to_vec();
+    let peak = loud.iter().fold(0f32, |m, s| m.max(s.abs()));
+    let crossings = loud.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+    let seconds = loud.len() as f32 / 16_000.0;
+    let freq = if seconds > 0.0 { crossings as f32 / seconds } else { 0.0 };
+    println!("bắt được {} byte, đoạn có tiếng {seconds:.2}s, đỉnh {peak:.3}, tần số ~{freq:.0} Hz", captured.len());
+    if !(400.0..=480.0).contains(&freq) || peak < 0.1 {
+        return Err("KHÔNG ĐẠT: kỳ vọng ~440 Hz, đỉnh > 0,1".into());
+    }
+    println!("ĐẠT");
+    Ok(())
+}
+
+/// Nội suy tuyến tính 2→3 mẫu. Chỉ cho lệnh thử này; engine không cần (API trả 24 kHz sẵn).
+fn upsample_16k_to_24k(pcm: &[u8]) -> Vec<u8> {
+    let s: Vec<i16> = pcm.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+    let mut out = Vec::with_capacity(s.len() * 3);
+    for i in 0..s.len() * 3 / 2 {
+        let pos = i as f32 * 2.0 / 3.0;
+        let a = s[pos as usize] as f32;
+        let b = *s.get(pos as usize + 1).unwrap_or(&s[pos as usize]) as f32;
+        let v = a + (b - a) * pos.fract();
+        out.extend_from_slice(&(v as i16).to_le_bytes());
+    }
+    out
+}

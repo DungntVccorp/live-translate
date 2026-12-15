@@ -9,3 +9,4 @@ pub mod protocol;
 pub mod settings;
 pub mod device_match;
 pub mod transcript_log;
+pub mod audio;

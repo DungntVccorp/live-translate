@@ -1,0 +1,24 @@
+Kết quả chạy thật — LiveTranslate bản Rust
+==========================================
+
+Máy chạy: Windows 11, thiết bị đang có
+  Phát: Hi-Fi Cable Input (VB-Audio Hi-Fi Cable), Headphones (AB13X USB Audio)
+  Thu : Hi-Fi Cable Output (VB-Audio Hi-Fi Cable), Microphone (AB13X USB Audio),
+        Microphone (Logi C270 HD WebCam), Microphone (Realtek(R) Audio)
+  KHÔNG có VB-CABLE gốc ("CABLE Input (VB-Audio Virtual Cable)") — mặc định chiều nghe không
+  dùng được trên máy này; các bước cần nó ghi CHƯA CHẠY.
+
+Task 7 — vỏ WASAPI (2026-12-15)
+-------------------------------
+1. lt-cli devices: liệt kê đủ 2 thiết bị phát, 4 thiết bị thu như trên. ĐẠT (trừ việc máy không
+   có CABLE Input — không phải lỗi của app).
+2. lt-cli probe "Hi-Fi Cable Input" 1 khi không phát gì: 0 byte, đỉnh 0 — đúng: Hi-Fi Cable,
+   khác VB-CABLE gốc, không bơm im lặng khi rảnh. Định dạng mix: 48000 Hz, 2 kênh, 32 bit float.
+2b. Thay cho bước "nghe tận tai": lt-cli selftest "Hi-Fi Cable Input" — StreamPlayer phát tone
+   440 Hz PCM 24 kHz mono, CaptureSource bắt loopback cùng thiết bị ra 16 kHz mono:
+     bắt được 111938 byte (≈ 32 000 B/s × 3,5 s), đoạn có tiếng 3,00 s, đỉnh 0,250, ~440 Hz → ĐẠT.
+   Chứng minh: autoconvert của WASAPI đổi đúng tần số mẫu cả hai chiều (không lệch cao độ, không
+   co giãn thời lượng). Đỉnh 0,5 → 0,25: mono→stereo rồi stereo→mono của Windows mất 6 dB.
+3. loop "CABLE Input…" Headphones (nghe nhạc): CHƯA CHẠY — máy không có CABLE Input; cần tai người.
+4. loop <mic> Headphones --mic: CHƯA CHẠY — cần người nói và nghe. Dồn sang checklist Task 11.
+5. Rút tai nghe giữa lúc loop: CHƯA CHẠY — cần người rút. Dồn sang checklist Task 11.

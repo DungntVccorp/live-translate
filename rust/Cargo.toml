@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["lt-core"]
+members = ["lt-core", "lt-cli"]
 
 [workspace.package]
 edition = "2021"
@@ -10,7 +10,6 @@ version = "0.1.0"
 lt-core = { path = "lt-core" }
 iced = { version = "0.14", features = ["tokio"] }
 wasapi = "0.28"
-rubato = "5.1"
 tokio = { version = "1.54", features = ["rt", "time", "macros", "sync", "net"] }
 tokio-util = "0.7"
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }

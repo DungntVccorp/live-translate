@@ -1,0 +1,7 @@
+[package]
+name = "lt-cli"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+lt-core.workspace = true
