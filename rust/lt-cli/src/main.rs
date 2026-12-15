@@ -127,8 +127,9 @@ fn selftest(pattern: &str) -> Result<(), String> {
     let seconds = loud.len() as f32 / 16_000.0;
     let freq = if seconds > 0.0 { crossings as f32 / seconds } else { 0.0 };
     println!("bắt được {} byte, đoạn có tiếng {seconds:.2}s, đỉnh {peak:.3}, tần số ~{freq:.0} Hz", captured.len());
-    if !(400.0..=480.0).contains(&freq) || peak < 0.1 {
-        return Err("KHÔNG ĐẠT: kỳ vọng ~440 Hz, đỉnh > 0,1".into());
+    // Đỉnh phải giữ ~0,5: thấp hơn nửa là mono chỉ ra một kênh (lỗi mask FRONT_LEFT đã gặp).
+    if !(400.0..=480.0).contains(&freq) || !(0.45..=0.55).contains(&peak) {
+        return Err("KHÔNG ĐẠT: kỳ vọng ~440 Hz, đỉnh 0,45–0,55".into());
     }
     println!("ĐẠT");
     Ok(())

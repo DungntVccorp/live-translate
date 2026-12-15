@@ -10,7 +10,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use super::{com_init, push_capped, Device, Flow};
+use super::{com_init, push_capped, upmix_mono_i16, Device, Flow};
 use crate::protocol::BACK_RATE;
 
 /// 30 giây tồn đọng tối đa. Quá thì bỏ mẫu cũ — thà mất tiếng còn hơn trễ dồn.
@@ -89,15 +89,18 @@ fn run(device: Device, shared: Arc<Shared>, ready: mpsc::Sender<Result<(), Strin
     let opened = (|| -> Result<_, wasapi::WasapiError> {
         let dev = device.open().map_err(wasapi::WasapiError::DeviceNotFound)?;
         let mut client = dev.get_iaudioclient()?;
-        let format = wasapi::WaveFormat::new(16, 16, wasapi::SampleType::Int, BACK_RATE as usize, 1, None);
+        // Đủ số kênh của mix, mono tự nhân bản ra từng kênh (xem `upmix_mono_i16`); WASAPI chỉ
+        // đổi tần số và định dạng mẫu.
+        let channels = client.get_mixformat()?.get_nchannels() as usize;
+        let format = wasapi::WaveFormat::new(16, 16, wasapi::SampleType::Int, BACK_RATE as usize, channels, None);
         let mode = wasapi::StreamMode::PollingShared { autoconvert: true, buffer_duration_hns: DEVICE_BUFFER_HNS };
         client.initialize_client(&format, wasapi::Direction::Render, mode, None)?;
         let render = client.get_audiorenderclient()?;
         client.start_stream()?;
-        Ok((client, render))
+        Ok((client, render, channels))
     })();
 
-    let (client, render) = match opened {
+    let (client, render, channels) = match opened {
         Ok(v) => {
             let _ = ready.send(Ok(()));
             v
@@ -123,7 +126,7 @@ fn run(device: Device, shared: Arc<Shared>, ready: mpsc::Sender<Result<(), Strin
             }
             // Thiếu dữ liệu thì điền im lặng, không dừng luồng.
             chunk.resize(frames * 2, 0);
-            render.write_to_device(&chunk, None)
+            render.write_to_device(&upmix_mono_i16(&chunk, channels), None)
         })();
         if let Err(e) = step {
             *shared.fault.lock().unwrap() = Some(e.to_string());

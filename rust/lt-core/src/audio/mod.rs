@@ -121,6 +121,31 @@ pub fn not_found_message(key: &str, pattern: &str, available: &[String]) -> Stri
     )
 }
 
+/// PCM f32 LE xen kênh → mono i16 LE, lấy TRUNG BÌNH các kênh (như bản C#).
+///
+/// Vì sao không xin thẳng WASAPI trả mono: `WaveFormat` 1 kênh của crate wasapi mang mask mặc định
+/// FRONT_LEFT, nên mono "đúng" chỉ là kênh trái. Bắt đủ kênh của mix rồi tự lấy trung bình thì
+/// không phụ thuộc mask.
+pub(crate) fn downmix_f32_to_i16(pcm: &[u8], channels: usize) -> Vec<u8> {
+    let channels = channels.max(1);
+    pcm.chunks_exact(4 * channels)
+        .flat_map(|frame| {
+            let sum: f32 = frame.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).sum();
+            let v = (sum / channels as f32 * 32768.0).clamp(i16::MIN as f32, i16::MAX as f32);
+            (v as i16).to_le_bytes()
+        })
+        .collect()
+}
+
+/// PCM i16 LE mono → xen `channels` kênh, mỗi kênh một bản sao (như adapter của bản C#).
+///
+/// Đo được: phát mono qua `WaveFormat` 1 kênh (mask mặc định FRONT_LEFT) thì tiếng CHỈ ra kênh
+/// trái — bản dịch lọt một tai, và chiều nói chỉ vào kênh trái của cable.
+pub(crate) fn upmix_mono_i16(pcm: &[u8], channels: usize) -> Vec<u8> {
+    let channels = channels.max(1);
+    pcm.chunks_exact(2).flat_map(|s| std::iter::repeat_n([s[0], s[1]], channels).flatten()).collect()
+}
+
 /// Đẩy vào bộ đệm có trần; tràn thì bỏ mẫu CŨ (thà mất tiếng cũ còn hơn trễ dồn). Bỏ theo bội
 /// của 2 byte để không lệch biên mẫu i16.
 pub(crate) fn push_capped(buf: &mut VecDeque<u8>, data: &[u8], cap: usize) {
@@ -141,6 +166,40 @@ mod tests {
         push_capped(&mut b, &[1, 2, 3, 4], 4);
         push_capped(&mut b, &[5, 6], 4);
         assert_eq!(b.iter().copied().collect::<Vec<_>>(), vec![3, 4, 5, 6]);
+    }
+
+    fn f32le(samples: &[f32]) -> Vec<u8> {
+        samples.iter().flat_map(|s| s.to_le_bytes()).collect()
+    }
+
+    fn i16le(samples: &[i16]) -> Vec<u8> {
+        samples.iter().flat_map(|s| s.to_le_bytes()).collect()
+    }
+
+    #[test]
+    fn downmix_hai_kenh_giong_nhau_giu_nguyen_muc() {
+        // Mức 0,5 ở cả hai kênh phải ra 0,5 (16384) — không phải 0,25 như autoconvert sang i16.
+        assert_eq!(downmix_f32_to_i16(&f32le(&[0.5, 0.5, -0.25, -0.25]), 2), i16le(&[16384, -8192]));
+    }
+
+    #[test]
+    fn downmix_lay_trung_binh_cac_kenh() {
+        assert_eq!(downmix_f32_to_i16(&f32le(&[0.0, 0.5]), 2), i16le(&[8192]));
+    }
+
+    #[test]
+    fn downmix_kep_bien_khong_tran() {
+        assert_eq!(downmix_f32_to_i16(&f32le(&[1.5, -2.0]), 1), i16le(&[i16::MAX, i16::MIN]));
+    }
+
+    #[test]
+    fn upmix_nhan_ban_mau_ra_moi_kenh() {
+        assert_eq!(upmix_mono_i16(&i16le(&[100, -200]), 2), i16le(&[100, 100, -200, -200]));
+    }
+
+    #[test]
+    fn upmix_mot_kenh_giu_nguyen() {
+        assert_eq!(upmix_mono_i16(&i16le(&[7, 8]), 1), i16le(&[7, 8]));
     }
 
     #[test]

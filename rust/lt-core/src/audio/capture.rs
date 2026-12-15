@@ -7,7 +7,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use super::{com_init, push_capped, Device, Flow};
+use super::{com_init, downmix_f32_to_i16, push_capped, Device, Flow};
 use crate::protocol::WIRE_RATE;
 
 /// 10 giây. Hở khi xoay phiên đo được 0,83s; trong lúc hở capture vẫn bơm vào đây còn pacer vẫn
@@ -102,16 +102,19 @@ fn run(device: Device, shared: Arc<Shared>, ready: mpsc::Sender<Result<(), Strin
     let opened = (|| -> Result<_, wasapi::WasapiError> {
         let dev = device.open().map_err(|e| wasapi::WasapiError::DeviceNotFound(e))?;
         let mut client = dev.get_iaudioclient()?;
-        let format = wasapi::WaveFormat::new(16, 16, wasapi::SampleType::Int, WIRE_RATE as usize, 1, None);
+        // WASAPI chỉ đổi TẦN SỐ (giữ float và số kênh của mix); downmix và float→i16 tự làm —
+        // xem `downmix_f32_to_i16` vì sao không xin mono.
+        let channels = client.get_mixformat()?.get_nchannels() as usize;
+        let format = wasapi::WaveFormat::new(32, 32, wasapi::SampleType::Float, WIRE_RATE as usize, channels, None);
         let mode = wasapi::StreamMode::PollingShared { autoconvert: true, buffer_duration_hns: DEVICE_BUFFER_HNS };
         // Client mở trên thiết bị PHÁT + hướng Capture = loopback (wasapi tự gắn cờ LOOPBACK).
         client.initialize_client(&format, wasapi::Direction::Capture, mode, None)?;
         let capture = client.get_audiocaptureclient()?;
         client.start_stream()?;
-        Ok((client, capture))
+        Ok((client, capture, channels))
     })();
 
-    let (client, capture) = match opened {
+    let (client, capture, channels) = match opened {
         Ok(v) => {
             let _ = ready.send(Ok(()));
             v
@@ -131,12 +134,11 @@ fn run(device: Device, shared: Arc<Shared>, ready: mpsc::Sender<Result<(), Strin
             }
             Ok(())
         })();
-        if !local.is_empty() {
-            let (a, b) = local.as_slices();
-            let mut buf = shared.buf.lock().unwrap();
-            push_capped(&mut buf, a, BUFFER_BYTES);
-            push_capped(&mut buf, b, BUFFER_BYTES);
-            local.clear();
+        // Chỉ lấy trọn khung (đủ mọi kênh); phần lẻ chờ lượt sau.
+        let whole = local.len() / (4 * channels) * (4 * channels);
+        if whole > 0 {
+            let frames: Vec<u8> = local.drain(..whole).collect();
+            push_capped(&mut shared.buf.lock().unwrap(), &downmix_f32_to_i16(&frames, channels), BUFFER_BYTES);
         }
         if let Err(e) = step {
             // Lỗi thiết bị KHÔNG được im lặng: engine hỏi fault() và dừng kèm lý do.
