@@ -6,6 +6,7 @@
 #![windows_subsystem = "windows"]
 
 mod app;
+mod settings_screen;
 mod transcript;
 
 use std::path::{Path, PathBuf};

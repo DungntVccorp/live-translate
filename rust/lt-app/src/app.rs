@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use iced::futures::SinkExt;
-use iced::widget::{button, column, container, pick_list, row, scrollable, text, Space};
+use iced::widget::{button, checkbox, column, container, pick_list, row, scrollable, text, text_input, Space};
 use iced::{window, Color, Element, Length, Subscription, Task, Theme};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -16,6 +16,7 @@ use lt_core::device_match;
 use lt_core::run::{Direction, Event, TranscriptKind, TranslationRun};
 use lt_core::settings::{self, validate, writer, AppSettings};
 
+use crate::settings_screen::{self, Form, Kind, FIELDS};
 use crate::transcript::{self, Line, VecDeque};
 
 const TITLE: &str = "LiveTranslate";
@@ -52,6 +53,11 @@ pub enum Message {
     OpenLogs,
     OpenSettingsFile,
     CloseRequested,
+    OpenSettings,
+    SettingsEdit(&'static str, String),
+    SettingsShowKey,
+    SettingsSave,
+    SettingsCancel,
 }
 
 #[derive(Default)]
@@ -61,6 +67,16 @@ struct Card {
     error: Option<String>,
     capture_names: Vec<String>,
     output_names: Vec<String>,
+}
+
+/// Màn ⚙ Cài đặt đang mở.
+struct SettingsState {
+    /// Giá trị lúc mở màn: Lưu chỉ vá những trường khác với bản này.
+    before: Form,
+    form: Form,
+    has_speak: bool,
+    show_key: bool,
+    error: Option<String>,
 }
 
 enum Probe {
@@ -79,6 +95,7 @@ pub struct App {
     transcript: VecDeque<Line>,
     transcript_open: bool,
     probe: Probe,
+    settings: Option<SettingsState>,
 }
 
 impl App {
@@ -94,6 +111,7 @@ impl App {
             transcript: VecDeque::new(),
             transcript_open: false,
             probe: Probe::Idle,
+            settings: None,
         };
         app.speak.status = app.speak_idle_status();
         for dir in [Direction::Listen, Direction::Speak] {
@@ -138,6 +156,21 @@ impl App {
             Message::OpenSettingsFile => {
                 let _ = std::process::Command::new("explorer").arg(&self.settings_path).spawn();
             }
+            Message::OpenSettings => self.open_settings(),
+            Message::SettingsEdit(path, value) => {
+                if let Some(st) = &mut self.settings {
+                    if let Some(field) = st.form.fields.iter_mut().find(|(p, _)| *p == path) {
+                        field.1 = value;
+                    }
+                }
+            }
+            Message::SettingsShowKey => {
+                if let Some(st) = &mut self.settings {
+                    st.show_key = !st.show_key;
+                }
+            }
+            Message::SettingsSave => self.save_settings(),
+            Message::SettingsCancel => self.settings = None,
             Message::CloseRequested => {
                 // Mỗi chiều tự dừng và tự dọn (chờ tối đa 5 giây) trước khi thoát.
                 self.listen.run.take();
@@ -181,7 +214,9 @@ impl App {
         let card = self.card(dir);
         card.error = error.map(|e| match dir {
             // Mic của app họp có thể đã trỏ sẵn Hi-Fi Cable Output: không bật được = vẫn đang câm.
-            Direction::Speak => format!("{e}\n\nNếu app họp đang dùng mic Hi-Fi Cable Output, {MUTED_HINT}"),
+            Direction::Speak => {
+                format!("{e}\n\nNếu app họp đang dùng mic Hi-Fi Cable Output, bạn đang bị câm — đổi về mic thật.")
+            }
             Direction::Listen => e,
         });
     }
@@ -244,6 +279,58 @@ impl App {
         }
     }
 
+    fn open_settings(&mut self) {
+        // Đọc lại file khi mở màn, để bắt kịp những gì người dùng sửa tay.
+        let read = std::fs::read_to_string(&self.settings_path).map_err(|e| format!("Không đọc được settings.json: {e}"));
+        let opened = read.and_then(|text| {
+            let tree = settings::parse_tree(&text)?;
+            self.config = settings::from_json(&text);
+            self.config.as_ref().map_err(Clone::clone)?;
+            Ok(tree)
+        });
+        match opened {
+            Err(e) => self.config = Err(e),
+            Ok(tree) => {
+                let form = settings_screen::form_from_tree(&tree);
+                let has_speak = settings_screen::lookup(&tree, "speak").is_some_and(serde_json::Value::is_object);
+                self.settings = Some(SettingsState { before: form.clone(), form, has_speak, show_key: false, error: None });
+            }
+        }
+    }
+
+    fn save_settings(&mut self) {
+        let busy = self.listen.run.is_some() || self.speak.run.is_some();
+        let Some(st) = &mut self.settings else { return };
+        if busy {
+            st.error = Some("Đang dịch dở. Tắt cả hai chiều rồi mới lưu cài đặt.".into());
+            return;
+        }
+        let result = settings_screen::changed(&st.before, &st.form).and_then(|edits| {
+            if edits.is_empty() {
+                return Ok(None);
+            }
+            let edits: Vec<(&str, serde_json::Value)> = edits.iter().map(|(p, v)| (p.as_str(), v.clone())).collect();
+            let json = std::fs::read_to_string(&self.settings_path).map_err(|e| e.to_string())?;
+            let patched = writer::patch(&json, &edits)?;
+            // Nạp thử TRƯỚC khi ghi: lỗi luật hiện ngay dưới nút Lưu, file không bị đụng.
+            let loaded = settings::from_json(&patched)?;
+            std::fs::write(&self.settings_path, patched).map_err(|e| format!("Không ghi được settings.json.\n\n{e}"))?;
+            Ok(Some(loaded))
+        });
+        match result {
+            Err(e) => st.error = Some(e),
+            Ok(loaded) => {
+                if let Some(loaded) = loaded {
+                    self.config = Ok(loaded);
+                }
+                self.settings = None;
+                if self.speak.run.is_none() {
+                    self.speak.status = self.speak_idle_status();
+                }
+            }
+        }
+    }
+
     fn check_devices(&mut self) -> Task<Message> {
         let Ok(s) = &self.config else { return Task::none() };
         let pattern = s.capture_device_match.clone();
@@ -281,7 +368,15 @@ impl App {
     // --- view ---
 
     fn view(&self) -> Element<'_, Message> {
+        if let Some(st) = &self.settings {
+            return settings_view(st);
+        }
         let mut page = column![].spacing(12).padding(14);
+
+        let gear = button(text("⚙ Cài đặt")).style(button::text);
+        // File lỗi thì không vá được: khoá Cài đặt, chỉ chừa nút "Mở settings.json".
+        let gear = if self.config.is_ok() { gear.on_press(Message::OpenSettings) } else { gear };
+        page = page.push(row![Space::new().width(Length::Fill), gear]);
 
         if let Err(e) = &self.config {
             page = page.push(
@@ -436,6 +531,45 @@ impl App {
             .width(Length::Fill)
             .into()
     }
+}
+
+fn settings_view(st: &SettingsState) -> Element<'_, Message> {
+    let mut page = column![text("Cài đặt").size(20)].spacing(10).padding(14);
+    if !st.has_speak {
+        page = page.push(text("Chọn mic ở thẻ Nói để bật phần chiều nói.").color(Color::from_rgb8(0x9a, 0xa0, 0xaa)));
+    }
+    for (&(path, label, kind), (_, value)) in FIELDS.iter().zip(&st.form.fields) {
+        let enabled = st.has_speak || !path.starts_with("speak.");
+        let input: Element<'_, Message> = match kind {
+            Kind::Bool => checkbox(value == "true")
+                .on_toggle_maybe(enabled.then_some(move |b: bool| Message::SettingsEdit(path, b.to_string())))
+                .into(),
+            _ => {
+                let field = text_input("", value)
+                    .on_input_maybe(enabled.then_some(move |v| Message::SettingsEdit(path, v)))
+                    .secure(path == "apiKey" && !st.show_key)
+                    .width(Length::Fill);
+                if path == "apiKey" {
+                    let label = if st.show_key { "Ẩn" } else { "Hiện" };
+                    row![field, button(text(label)).style(button::secondary).on_press(Message::SettingsShowKey)].spacing(6).into()
+                } else {
+                    field.into()
+                }
+            }
+        };
+        page = page.push(row![text(label).width(300), input].spacing(10).align_y(iced::Alignment::Center));
+    }
+    page = page.push(
+        row![
+            button(text("Lưu")).style(button::primary).on_press(Message::SettingsSave),
+            button(text("Huỷ")).style(button::secondary).on_press(Message::SettingsCancel),
+        ]
+        .spacing(10),
+    );
+    if let Some(e) = &st.error {
+        page = page.push(container(text(e)).padding(8).width(Length::Fill).style(container::danger));
+    }
+    scrollable(page).into()
 }
 
 fn flow_of(dir: Direction, slot: Slot) -> Flow {
