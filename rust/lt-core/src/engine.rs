@@ -36,6 +36,8 @@ pub const RESAMPLER_LAG: Duration = Duration::from_millis(100);
 
 const TICK: Duration = Duration::from_millis(10);
 const RECEIVE_DRAIN: Duration = Duration::from_secs(2);
+/// Gửi frame Close mà mạng đứng (TCP nửa mở, WiFi chuyển trạm) thì không chờ quá chừng này.
+const CLOSE_TIMEOUT: Duration = Duration::from_millis(500);
 const QUOTA_MESSAGE: &str = "hết quota, đã dừng. Kiểm tra hạn mức của API key.";
 
 /// Trạng thái hai vòng gửi/nhận cùng chạm. Cả hai chạy trong CÙNG một task (`select!`), nên
@@ -147,13 +149,18 @@ pub async fn run(
         let receive_ended = tokio::select! {
             _ = pump_send(&ctx, &mut tx, &shared, &mut gate, &mut pacer, ptt.as_mut(), talk_held.as_deref()) => false,
             _ = pump_receive(&ctx, &mut rx, &shared) => true,
-            _ = cancel.cancelled() => false,
+            // Người dùng bấm Tắt: thoát NGAY, không đóng phiên cho tử tế, không chờ vòng nhận —
+            // như bản C# (OperationCanceledException nhảy thẳng ra ngoài). Drop của TranslationRun
+            // đang chặn thread UI chờ chỗ này, và nguồn/đích chỉ được trả khi engine trả về.
+            _ = cancel.cancelled() => break,
         };
 
         // Server đã đóng (vòng nhận thấy Close) thì không còn gì để đóng: tungstenite tự trả lời.
         // Còn lại: đóng TRƯỚC, chờ vòng nhận SAU — xem `SessionTx::close`.
         if !receive_ended {
-            tx.close(&|l| ctx.log(l)).await;
+            if tokio::time::timeout(CLOSE_TIMEOUT, tx.close(&|l| ctx.log(l))).await.is_err() {
+                ctx.log("gửi frame đóng quá 500 ms, bỏ qua");
+            }
             // Hết 2 giây mà vòng nhận chưa dứt (server im) cũng KHÔNG được giết buổi họp: bỏ nó lại
             // rồi đi tiếp. Đường này chạy ở MỖI lần xoay phiên.
             if tokio::time::timeout(RECEIVE_DRAIN, pump_receive(&ctx, &mut rx, &shared)).await.is_err() {
