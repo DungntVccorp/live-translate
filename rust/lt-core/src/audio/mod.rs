@@ -67,13 +67,20 @@ pub enum FindError {
     Os(String),
 }
 
-/// COM cho thread hiện tại. Thread đã là STA (thread UI của winit) thì lời gọi này trả
-/// RPC_E_CHANGED_MODE — vô hại, COM vẫn dùng được; nên bỏ qua kết quả.
+/// COM MTA cho thread hiện tại. CHỈ gọi trên thread của riêng lõi (thread capture/player, thread
+/// tạm liệt kê thiết bị, thread blocking của probe) — không bao giờ trên thread UI.
 pub(crate) fn com_init() {
     let _ = wasapi::initialize_mta();
 }
 
+/// Liệt kê trên một thread TẠM chứ không trên thread gọi: thread UI của winit cần STA cho
+/// OleInitialize, và một lần `initialize_mta` trước khi cửa sổ mở làm winit panic
+/// (RPC_E_CHANGED_MODE). Liệt kê thiết bị chỉ mất vài mili-giây.
 fn active(flow: Flow) -> Result<Vec<Device>, String> {
+    std::thread::scope(|s| s.spawn(|| active_here(flow)).join()).unwrap_or_else(|_| Err("liệt kê thiết bị bị panic".into()))
+}
+
+fn active_here(flow: Flow) -> Result<Vec<Device>, String> {
     com_init();
     let enumerator = wasapi::DeviceEnumerator::new().map_err(|e| e.to_string())?;
     let collection = enumerator.get_device_collection(flow.direction()).map_err(|e| e.to_string())?;

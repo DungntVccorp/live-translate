@@ -20,6 +20,12 @@ pub fn measure(device: Device, duration: Duration) -> Result<ProbeResult, String
     if device.flow() != Flow::Render {
         return Err(format!("\"{}\" không phải thiết bị phát.", device.name()));
     }
+    // Thread riêng: không đụng tới apartment COM của thread gọi (xem `audio::active`).
+    std::thread::scope(|s| s.spawn(|| measure_here(&device, duration)).join())
+        .unwrap_or_else(|_| Err("đo thiết bị bị panic".into()))
+}
+
+fn measure_here(device: &Device, duration: Duration) -> Result<ProbeResult, String> {
     com_init();
     let run = || -> Result<ProbeResult, wasapi::WasapiError> {
         let dev = device.open().map_err(wasapi::WasapiError::DeviceNotFound)?;

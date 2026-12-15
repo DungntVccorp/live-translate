@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["lt-core", "lt-cli"]
+members = ["lt-core", "lt-cli", "lt-app"]
 
 [workspace.package]
 edition = "2021"
