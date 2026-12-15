@@ -4,6 +4,7 @@
 
 pub mod keys;
 pub mod validate;
+pub mod writer;
 
 use std::path::Path;
 
