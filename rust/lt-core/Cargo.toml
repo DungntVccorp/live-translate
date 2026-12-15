@@ -1,0 +1,6 @@
+[package]
+name = "lt-core"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
