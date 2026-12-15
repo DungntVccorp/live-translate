@@ -50,3 +50,46 @@ tiếng Anh ~30,8 s, PCM 24 kHz mono) vào Hi-Fi Cable Input.
    tiếp, đã dừng." và Event::Ended kèm lý do. Key không xuất hiện trong log (grep: 0). ĐẠT.
    Đã sửa sau lần chạy này: không gửi frame Close khi server đã tự đóng (trước đó log thừa
    "Sending after closing is not allowed").
+
+Task 9–10 — giao diện (soát bằng ảnh chụp cửa sổ, 2026-12-15)
+-------------------------------------------------------------
+- Cấu hình mặc định trên máy không có CABLE Input: ô "Bắt từ" báo "(không thấy thiết bị khớp)". ĐẠT.
+- Cấu hình giống máy người dùng (Hi-Fi Cable/Headphones, có speak, apiKey trống): bố cục A đúng
+  mockup, ô chọn đánh dấu đúng thiết bị theo chuỗi con, nút Nói ghi "Bật (giữ F8)". ĐẠT.
+- Bật khi thiếu apiKey: dải đỏ "Chưa có apiKey… rồi điền vào ⚙ Cài đặt", chấm đỏ. Chiều nói thêm
+  câu "bạn đang bị câm". ĐẠT (đã sửa chữ hoa giữa câu).
+- Transcript gập/mở. ĐẠT.
+- Màn ⚙ Cài đặt: 11 ô, model đọc từ file, apiKey che + nút Hiện, echo là checkbox. ĐẠT.
+- Lỗi đã tìm và sửa: liệt kê thiết bị trên thread UI làm winit panic RPC_E_CHANGED_MODE khi mở
+  cửa sổ (exit 101) → chuyển sang thread tạm.
+
+Task 11 — tự động (2026-12-15)
+------------------------------
+1. cargo test: lt-core 141, lt-app 13 — toàn bộ PASS.
+2. cargo build --release -p lt-app: live-translate.exe 12 MB, một file, không cần .NET.
+3. Trong thư mục "…\Công cụ thử\Live Translate\" (dấu cách + chữ có dấu):
+   live-translate.exe --probe "Hi-Fi Cable Input" 2 → probe-result.txt (UTF-8 BOM), 4 dòng, exit 0,
+   không mở cửa sổ, không tạo settings.json. ĐẠT.
+   --probe "Khong co thiet bi nay" 1 → "Không tìm thấy… Đang có:" + danh sách. ĐẠT.
+4. settings.json đang dùng với bản C# (D:\example\publish\LiveTranslate\settings.json) nạp được
+   bằng loader Rust không cần sửa (Task 8 chạy thật bằng chính file này). ĐẠT.
+
+Task 11 — CHỜ NGƯỜI DÙNG (cần tai, tay, hoặc VB-CABLE gốc)
+----------------------------------------------------------
+Chạy rust/target/release/live-translate.exe cạnh settings.json thật, rồi:
+ a. Mở bằng double-click: cửa sổ hiện bình thường (không thu nhỏ). [Start-Process từ tiến trình
+    nền cho ra cửa sổ thu nhỏ — chưa rõ có xảy ra khi mở tay không.]
+ b. Chọn thiết bị trong ô "Phát ra"/"Mic" → settings.json đổi đúng một khoá, khoá lạ còn nguyên.
+    Chọn "Phát ra" trùng "Bắt từ" → dải đỏ "Không đổi được thiết bị…", file không đổi.
+ c. ⚙ Cài đặt: đổi apiKey → Lưu → file chỉ đổi khoá đó. Nhập "Xoay phiên sau" = 600 → Lưu → lỗi có
+    "540", file không đổi.
+ d. Chiều nghe 10 phút qua mốc xoay 510 s thật trong một cuộc họp thử: transcript liền mạch,
+    không 1008/1011; log có "gửi lên … B/s" ≤ 32 000.
+ e. So "Good morning" đầu câu: phát meeting-en.wav (lt-cli play) vào cable khi chạy bản C# và bản
+    Rust — xem cả hai có cùng mất từ đầu tiên khi cổng im lặng vừa mở không.
+ f. Chiều nói (spec chiều nói §7, bước 1–6): giữ F8 nói tiếng Việt → tiếng Nhật ra cable; nhả phím
+    giữa câu → câu cuối vẫn ra (nếu mất chữ cuối: tăng RESAMPLER_LAG trong engine.rs); không giữ
+    phím → không có dòng GỐC; giữ phím qua mốc 510 s → không mất đoạn.
+ g. Rút tai nghe khi đang dịch → dải đỏ "thiết bị âm thanh đã ngắt…" + cửa sổ nổi lên; chiều kia
+    chạy tiếp. Rút mic khi đang nói → kèm câu "bạn đang bị câm".
+ h. Kiểm tra thiết bị (khi chiều nghe tắt): cửa sổ không đơ 8 giây, kết quả hiện bên dưới.
