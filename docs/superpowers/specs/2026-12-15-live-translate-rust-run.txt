@@ -22,3 +22,31 @@ Task 7 — vỏ WASAPI (2026-12-15)
 3. loop "CABLE Input…" Headphones (nghe nhạc): CHƯA CHẠY — máy không có CABLE Input; cần tai người.
 4. loop <mic> Headphones --mic: CHƯA CHẠY — cần người nói và nghe. Dồn sang checklist Task 11.
 5. Rút tai nghe giữa lúc loop: CHƯA CHẠY — cần người rút. Dồn sang checklist Task 11.
+
+Task 8 — phiên Gemini Live, engine, lt-cli listen (2026-12-15)
+-------------------------------------------------------------
+Cấu hình: D:\example\publish\LiveTranslate\settings.json của người dùng (đọc tại chỗ, không chép
+key), model "models/gemini-4-live-translate", bắt "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)",
+phát "Headphones (AB13X USB Audio)". Nguồn tiếng: lt-cli play meeting-en.wav (giọng System.Speech
+tiếng Anh ~30,8 s, PCM 24 kHz mono) vào Hi-Fi Cable Input.
+
+1. Xoay phiên (thu ngắn bằng --rotate 40, chạy 120 s, phát WAV hai lần, lần hai cắt ngang mốc 40 s):
+   phiên sẵn sàng 0,5 s sau mỗi lần mở; xoay ở 40,5 s và 80,6 s ("xoay sang phiên mới" →
+   "phiên sẵn sàng" sau 0,5 s); không có 1008/1011. Transcript gốc/dịch liền mạch, bản dịch tiếng
+   Việt đúng nghĩa, mỗi mảnh dịch về sau mảnh gốc ~0,2–0,3 s. ĐẠT.
+   Quan sát: "Good morning" ở đầu mỗi lần phát không có trong transcript (lần 1 ngay đầu phiên,
+   lần 2 rơi đúng khoảng hở xoay phiên). Cần so với bản C# ở checklist tay để biết có phải hành
+   vi sẵn có của model khi cổng im lặng vừa mở hay không.
+   Chạy đủ 10 phút với mốc 510 s thật: CHƯA CHẠY — dồn sang checklist Task 11.
+2. Lưu lượng gửi (log mỗi 60 s, chạy 128 s, phát WAV một lần đầu):
+     [60.0s] gửi lên 14847 B/s trung bình 60s qua   (≈ 32 000 × 28 s/60 s — đúng, ≤ 32 000)
+     [120.0s] gửi lên 0 B/s trung bình 60s qua      (im lặng — cổng chặn hết)
+   ĐẠT.
+3. speak, nhả phím trước âm cuối, chốt RESAMPLER_LAG: CHƯA CHẠY — cần người giữ/nhả F8 và nói.
+   RESAMPLER_LAG để 100 ms (ước lượng, comment ponytail trong engine.rs).
+4. Rút tai nghe khi đang listen: CHƯA CHẠY — cần người rút. Dồn sang checklist Task 11.
+5. apiKey sai ("AIzaKHOA-SAI-…" trong file tạm): server đóng 1007 "API key not valid" mỗi lần;
+   thử lại ở 0,2 → 1,5 → 3,7 → 7,9 → 16,1 s (backoff 1-2-4-8), rồi "nối lại thất bại 5 lần liên
+   tiếp, đã dừng." và Event::Ended kèm lý do. Key không xuất hiện trong log (grep: 0). ĐẠT.
+   Đã sửa sau lần chạy này: không gửi frame Close khi server đã tự đóng (trước đó log thừa
+   "Sending after closing is not allowed").

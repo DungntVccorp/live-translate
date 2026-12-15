@@ -9,3 +9,7 @@ base64.workspace = true
 jsonc-parser.workspace = true
 chrono.workspace = true
 wasapi.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true

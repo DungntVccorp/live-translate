@@ -4,6 +4,8 @@
 //!   lt-cli probe [match="CABLE Input"] [seconds=12]
 //!   lt-cli loop <capture-match> <output-match> [--mic]
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use lt_core::audio::{self, probe, CaptureSource, Flow, StreamPlayer};
@@ -15,7 +17,12 @@ fn main() {
         Some("probe") => probe_cmd(&args[1..]),
         Some("loop") => loop_cmd(&args[1..]),
         Some("selftest") => selftest(args.get(1).map(String::as_str).unwrap_or("Hi-Fi Cable Input")),
-        _ => Err("Dùng: lt-cli devices | probe [match] [giây] | loop <bắt> <phát> [--mic] | selftest [thiết bị phát]".into()),
+        Some("play") => play(&args[1..]),
+        Some(d @ ("listen" | "speak")) => translate(d == "speak", &args[1..]),
+        _ => Err("Dùng: lt-cli devices | probe [match] [giây] | loop <bắt> <phát> [--mic] | selftest [thiết bị phát]\n\
+                  \x20     | play <file.wav 24kHz mono 16-bit> <thiết bị phát>\n\
+                  \x20     | listen|speak [settings.json] [--rotate GIÂY] [--seconds GIÂY]"
+            .into()),
     };
     if let Err(e) = result {
         eprintln!("{e}");
@@ -124,6 +131,91 @@ fn selftest(pattern: &str) -> Result<(), String> {
         return Err("KHÔNG ĐẠT: kỳ vọng ~440 Hz, đỉnh > 0,1".into());
     }
     println!("ĐẠT");
+    Ok(())
+}
+
+/// Phát một file WAV PCM 16-bit mono 24 kHz ra thiết bị phát (để bơm giọng đọc thử vào cable).
+fn play(args: &[String]) -> Result<(), String> {
+    let [path, device, ..] = args else {
+        return Err("Dùng: lt-cli play <file.wav> <thiết bị phát>".into());
+    };
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    // Tìm khối "data" thay vì giả định header 44 byte.
+    let pos = bytes.windows(4).position(|w| w == b"data").ok_or("không thấy khối data trong WAV")?;
+    let pcm = &bytes[pos + 8..];
+    let sink = StreamPlayer::start(find(Flow::Render, "thiết bị", device)?)?;
+    sink.write(pcm);
+    let secs = pcm.len() as f64 / 48_000.0;
+    println!("phát {secs:.1}s vào {}", sink.device_name());
+    std::thread::sleep(Duration::from_secs_f64(secs + 0.5));
+    sink.fault().map_or(Ok(()), |f| Err(format!("thiết bị âm thanh đã ngắt: {f}")))
+}
+
+/// Chạy một chiều dịch như app thật, in sự kiện ra stdout, log vào ./logs. Enter để dừng.
+/// `--rotate N` đè session.rotateAfterSeconds (để thử xoay phiên nhanh); `--seconds N` tự dừng.
+fn translate(speak: bool, args: &[String]) -> Result<(), String> {
+    use lt_core::run::{Direction, Event, TranslationRun};
+    use lt_core::settings::{self, validate};
+
+    let flag = |name: &str| -> Result<Option<u64>, String> {
+        args.iter()
+            .position(|a| a == name)
+            .map(|i| args.get(i + 1).and_then(|v| v.parse().ok()).ok_or(format!("{name} cần một số")))
+            .transpose()
+    };
+    let path = args
+        .first()
+        .filter(|a| !a.starts_with("--"))
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::env::current_exe().unwrap().with_file_name("settings.json"));
+
+    let mut s = settings::load(&path)?;
+    if let Some(r) = flag("--rotate")? {
+        s.rotate_after_seconds = r as i32;
+    }
+    if let Some(e) = validate::validate_before_start(&s) {
+        return Err(e);
+    }
+    let (dir, run_settings, ptt) = if speak {
+        let sp = s.speak.clone().ok_or("settings.json chưa có mục speak")?;
+        (Direction::Speak, sp.apply_to(&s), Some((sp.push_to_talk_key.vk, sp.push_to_talk_tail_ms)))
+    } else {
+        (Direction::Listen, s.clone(), None)
+    };
+
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let log_dir = std::env::current_dir().map_err(|e| e.to_string())?.join("logs");
+    let run = TranslationRun::start(dir, &run_settings, ptt, &log_dir, tx)?;
+    println!("đang chạy {dir:?}; log trong {}; Enter để dừng", log_dir.display());
+
+    let enter = Arc::new(AtomicBool::new(false));
+    {
+        let enter = enter.clone();
+        std::thread::spawn(move || {
+            // EOF (stdin đóng khi chạy nền) không phải Enter: chỉ dừng khi đọc được một dòng.
+            if std::io::stdin().read_line(&mut String::new()).is_ok_and(|n| n > 0) {
+                enter.store(true, Ordering::SeqCst);
+            }
+        });
+    }
+    let started = Instant::now();
+    let limit = flag("--seconds")?.map(Duration::from_secs);
+    loop {
+        while let Ok(ev) = rx.try_recv() {
+            println!("[{:7.1}s] {ev:?}", started.elapsed().as_secs_f64());
+            if let Event::Ended { reason, .. } = ev {
+                return reason.map_or(Ok(()), |r| Err(format!("chiều dịch tự dừng: {r}")));
+            }
+        }
+        if enter.load(Ordering::SeqCst) || limit.is_some_and(|l| started.elapsed() >= l) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    run.stop();
+    while let Ok(ev) = rx.try_recv() {
+        println!("[{:7.1}s] {ev:?}", started.elapsed().as_secs_f64());
+    }
     Ok(())
 }
 
