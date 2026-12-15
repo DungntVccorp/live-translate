@@ -7,7 +7,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use super::{com_init, downmix_f32_to_i16, push_capped, Device, Flow};
+use super::{com_init, downmix_f32_to_i16, push_capped, take_full, Device, Flow};
 use crate::protocol::WIRE_RATE;
 
 /// 10 giây. Hở khi xoay phiên đo được 0,83s; trong lúc hở capture vẫn bơm vào đây còn pacer vẫn
@@ -66,14 +66,10 @@ impl CaptureSource {
         &self.name
     }
 
-    /// Đọc tối đa `out.len()` byte (làm tròn xuống số chẵn). 0 = "chưa có gì", KHÔNG phải hết luồng.
+    /// Đọc ĐÚNG `out.len()` byte (một chunk đầy), hoặc 0 khi chưa đủ — 0 là "chưa có", KHÔNG phải
+    /// hết luồng. `out.len()` phải chẵn.
     pub fn read(&self, out: &mut [u8]) -> usize {
-        let mut buf = self.shared.buf.lock().unwrap();
-        let n = buf.len().min(out.len()) & !1;
-        for (dst, src) in out[..n].iter_mut().zip(buf.drain(..n)) {
-            *dst = src;
-        }
-        n
+        take_full(&mut self.shared.buf.lock().unwrap(), out)
     }
 
     /// Bỏ mọi tiếng đã thu mà chưa đọc. Chiều nói gọi khi không giữ phím, để lần nhấn sau không

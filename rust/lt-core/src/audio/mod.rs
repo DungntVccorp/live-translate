@@ -146,6 +146,20 @@ pub(crate) fn upmix_mono_i16(pcm: &[u8], channels: usize) -> Vec<u8> {
     pcm.chunks_exact(2).flat_map(|s| std::iter::repeat_n([s[0], s[1]], channels).flatten()).collect()
 }
 
+/// Lấy ĐÚNG `out.len()` byte từ đầu bộ đệm, hoặc không lấy gì (trả 0) nếu chưa đủ. Engine đọc
+/// từng chunk 3200 byte (100 ms) như tài liệu API khuyến nghị: lấy lẻ thì mỗi vòng chỉ có
+/// 10–15 ms, tức gấp 6–10 lần số tin nhắn WebSocket, và cổng im lặng xét trên cửa sổ 10 ms.
+pub(crate) fn take_full(buf: &mut VecDeque<u8>, out: &mut [u8]) -> usize {
+    if buf.len() < out.len() {
+        return 0;
+    }
+    let n = out.len();
+    for (dst, src) in out.iter_mut().zip(buf.drain(..n)) {
+        *dst = src;
+    }
+    n
+}
+
 /// Đẩy vào bộ đệm có trần; tràn thì bỏ mẫu CŨ (thà mất tiếng cũ còn hơn trễ dồn). Bỏ theo bội
 /// của 2 byte để không lệch biên mẫu i16.
 pub(crate) fn push_capped(buf: &mut VecDeque<u8>, data: &[u8], cap: usize) {
@@ -200,6 +214,23 @@ mod tests {
     #[test]
     fn upmix_mot_kenh_giu_nguyen() {
         assert_eq!(upmix_mono_i16(&i16le(&[7, 8]), 1), i16le(&[7, 8]));
+    }
+
+    #[test]
+    fn chua_du_mot_chunk_thi_khong_lay_gi() {
+        let mut b: VecDeque<u8> = (0..3000u32).map(|i| i as u8).collect();
+        let mut out = [0u8; 3200];
+        assert_eq!(take_full(&mut b, &mut out), 0);
+        assert_eq!(b.len(), 3000);
+    }
+
+    #[test]
+    fn du_chunk_thi_lay_dung_mot_chunk_tu_dau() {
+        let mut b: VecDeque<u8> = (0..3300u32).map(|i| (i % 251) as u8).collect();
+        let mut out = [0u8; 3200];
+        assert_eq!(take_full(&mut b, &mut out), 3200);
+        assert_eq!(out[..3], [0, 1, 2]);
+        assert_eq!(b.len(), 100);
     }
 
     #[test]
