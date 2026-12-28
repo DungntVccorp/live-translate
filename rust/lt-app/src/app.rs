@@ -1,4 +1,4 @@
-//! Màn chính: hai thẻ Nghe/Nói, transcript gập/mở, kiểm tra thiết bị, mở log.
+//! Màn chính: hai tab Nghe/Nói, transcript gập/mở, kiểm tra thiết bị, mở log.
 //!
 //! `settings.json` là nguồn sự thật duy nhất: đọc lại khi khởi động, khi mở Cài đặt và MỖI lần
 //! bấm Bật. Chiều đang chạy giữ bản cấu hình nó nhận lúc bật.
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use iced::futures::SinkExt;
-use iced::widget::{button, checkbox, column, container, pick_list, row, scrollable, text, text_input, Space};
+use iced::widget::{button, checkbox, column, container, pick_list, responsive, row, scrollable, text, text_input, Space};
 use iced::{window, Color, Element, Length, Subscription, Task, Theme};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -22,14 +22,26 @@ use crate::transcript::{self, Line, VecDeque};
 const TITLE: &str = "LiveTranslate";
 const PROBE_SECONDS: u64 = 8;
 const MUTED_HINT: &str = "Bạn đang bị câm trong cuộc họp — đổi mic của app họp về mic thật.";
+/// Transcript luôn cao ít nhất chừng này; cửa sổ cao hơn thì phần dư dồn hết cho transcript.
+const TRANSCRIPT_MIN: f32 = 220.0;
+/// Chiều cao mọi thứ khác trên màn chính khi transcript đang mở (đo từ layout thật).
+const PAGE_OVERHEAD: f32 = 372.0;
+/// Cửa sổ không được kéo nhỏ hơn mức này: dưới đó tiêu đề thẻ đè lên nút Bật và ô chọn thiết bị xuống dòng.
+const MIN_WIDTH: f32 = 520.0;
+const MIN_HEIGHT: f32 = 420.0;
 
 pub fn run(settings_path: PathBuf, log_dir: PathBuf) -> iced::Result {
     iced::application(move || App::new(settings_path.clone(), log_dir.clone()), App::update, App::view)
+        // Kích thước, mức tối thiểu và cách thoát đặt chung một chỗ.
+        .window(iced::window::Settings {
+            size: iced::Size::new(880.0, 480.0),
+            min_size: Some(iced::Size::new(MIN_WIDTH, MIN_HEIGHT)),
+            exit_on_close_request: false,
+            ..Default::default()
+        })
         .title(TITLE)
         .theme(|_: &App| Theme::Dark)
         .subscription(App::subscription)
-        .exit_on_close_request(false)
-        .window_size((880.0, 480.0))
         .run()
 }
 
@@ -44,6 +56,7 @@ pub enum Message {
     EventsReady(UnboundedSender<Event>),
     Engine(Event),
     Toggle(Direction),
+    SelectTab(Direction),
     DismissError(Direction),
     RefreshDevices(Direction, Slot),
     PickDevice(Direction, Slot, String),
@@ -92,6 +105,7 @@ pub struct App {
     events: Option<UnboundedSender<Event>>,
     listen: Card,
     speak: Card,
+    tab: Direction,
     transcript: VecDeque<Line>,
     transcript_open: bool,
     probe: Probe,
@@ -108,6 +122,7 @@ impl App {
             events: None,
             listen: Card { status: "Đã tắt".into(), ..Card::default() },
             speak: Card::default(),
+            tab: Direction::Listen,
             transcript: VecDeque::new(),
             transcript_open: false,
             probe: Probe::Idle,
@@ -143,6 +158,7 @@ impl App {
             Message::EventsReady(tx) => self.events = Some(tx),
             Message::Engine(event) => return self.on_engine(event),
             Message::Toggle(dir) => self.toggle(dir),
+            Message::SelectTab(dir) => self.tab = dir,
             Message::DismissError(dir) => self.card(dir).error = None,
             Message::RefreshDevices(dir, slot) => self.refresh(dir, slot),
             Message::PickDevice(dir, slot, name) => self.pick_device(dir, slot, &name),
@@ -231,7 +247,7 @@ impl App {
         let (run_settings, ptt) = match dir {
             Direction::Listen => (s.clone(), None),
             Direction::Speak => {
-                let sp = s.speak.as_ref().ok_or("Chưa có mục speak: chọn mic ở thẻ Nói trước.")?;
+                let sp = s.speak.as_ref().ok_or("Chưa có mục speak: chọn mic ở tab Nói trước.")?;
                 (sp.apply_to(&s), Some((sp.push_to_talk_key.vk, sp.push_to_talk_tail_ms)))
             }
         };
@@ -373,6 +389,11 @@ impl App {
             let errors: Vec<&String> = [&self.listen.error, &self.speak.error].into_iter().flatten().collect();
             return settings_view(st, errors);
         }
+        // Chiều cao cửa sổ quyết định chiều cao transcript: kéo cửa sổ cao lên thì transcript dài ra.
+        responsive(|size| scrollable(self.page(size.height)).into()).into()
+    }
+
+    fn page(&self, window_height: f32) -> Element<'_, Message> {
         let mut page = column![].spacing(12).padding(14);
 
         let gear = button(text("⚙ Cài đặt")).style(button::text);
@@ -395,12 +416,13 @@ impl App {
             );
         }
 
-        page = page.push(row![self.card_view(Direction::Listen), self.card_view(Direction::Speak)].spacing(12));
+        page = page.push(row![self.tab_view(Direction::Listen), self.tab_view(Direction::Speak)].spacing(6));
+        page = page.push(self.card_view(self.tab));
 
         let arrow = if self.transcript_open { "▾" } else { "▸" };
         page = page.push(button(text(format!("{arrow} Transcript"))).style(button::text).on_press(Message::ToggleTranscript));
         if self.transcript_open {
-            page = page.push(self.transcript_view());
+            page = page.push(self.transcript_view((window_height - PAGE_OVERHEAD).max(TRANSCRIPT_MIN)));
         }
 
         let check = button(text("Kiểm tra thiết bị")).style(button::secondary);
@@ -417,7 +439,31 @@ impl App {
             Probe::Done(r) => page = page.push(container(text(r).font(iced::Font::MONOSPACE)).padding(8).style(container::bordered_box)),
         }
 
-        scrollable(page).into()
+        page.into()
+    }
+
+    /// Màu chấm trạng thái: đang chạy / lỗi / rảnh.
+    fn dot(card: &Card) -> Color {
+        if card.run.is_some() {
+            Color::from_rgb8(0x22, 0xc5, 0x5e)
+        } else if card.error.is_some() {
+            Color::from_rgb8(0xef, 0x44, 0x44)
+        } else {
+            Color::from_rgb8(0x9a, 0xa0, 0xaa)
+        }
+    }
+
+    fn tab_view(&self, dir: Direction) -> Element<'_, Message> {
+        let (label, card) = match dir {
+            Direction::Listen => ("🎧 Dịch nghe", &self.listen),
+            Direction::Speak => ("🎤 Dịch nói", &self.speak),
+        };
+        let active = self.tab == dir;
+        // Chấm trạng thái nằm trên tab: chiều đang ẩn bị lỗi thì vẫn thấy.
+        button(row![text("●").color(Self::dot(card)), text(label)].spacing(6))
+            .style(if active { button::secondary } else { button::text })
+            .on_press(Message::SelectTab(dir))
+            .into()
     }
 
     fn card_view(&self, dir: Direction) -> Element<'_, Message> {
@@ -446,13 +492,7 @@ impl App {
         let toggle = button(text(toggle_label)).style(if running { button::danger } else { button::primary });
         let toggle = if can_toggle { toggle.on_press(Message::Toggle(dir)) } else { toggle };
 
-        let dot = if running {
-            Color::from_rgb8(0x22, 0xc5, 0x5e)
-        } else if card.error.is_some() {
-            Color::from_rgb8(0xef, 0x44, 0x44)
-        } else {
-            Color::from_rgb8(0x9a, 0xa0, 0xaa)
-        };
+        let dot = Self::dot(card);
 
         let (capture_label, output_label) = match dir {
             Direction::Listen => ("Bắt từ", "Phát ra"),
@@ -489,7 +529,7 @@ impl App {
             );
         }
 
-        container(body).padding(12).width(Length::FillPortion(1)).style(container::bordered_box).into()
+        container(body).padding(12).width(Length::Fill).style(container::bordered_box).into()
     }
 
     fn device_row<'a>(
@@ -517,7 +557,7 @@ impl App {
         row![label, picker].spacing(8).align_y(iced::Alignment::Center).into()
     }
 
-    fn transcript_view(&self) -> Element<'_, Message> {
+    fn transcript_view(&self, height: f32) -> Element<'_, Message> {
         let lines = self.transcript.iter().map(|line| {
             let (prefix, color) = match &line.kind {
                 TranscriptKind::Source { language } => (
@@ -528,7 +568,7 @@ impl App {
             };
             text(format!("{prefix}{}", line.text)).color(color).into()
         });
-        container(scrollable(column(lines).spacing(4).padding(8)).anchor_bottom().height(220))
+        container(scrollable(column(lines).spacing(4).padding(8)).anchor_bottom().height(height))
             .style(container::bordered_box)
             .width(Length::Fill)
             .into()
@@ -542,7 +582,7 @@ fn settings_view<'a>(st: &'a SettingsState, errors: Vec<&'a String>) -> Element<
     }
     page = page.push(text("Cài đặt").size(20));
     if !st.has_speak {
-        page = page.push(text("Chọn mic ở thẻ Nói để bật phần chiều nói.").color(Color::from_rgb8(0x9a, 0xa0, 0xaa)));
+        page = page.push(text("Chọn mic ở tab Nói để bật phần chiều nói.").color(Color::from_rgb8(0x9a, 0xa0, 0xaa)));
     }
     for (&(path, label, kind), (_, value)) in FIELDS.iter().zip(&st.form.fields) {
         let enabled = st.has_speak || !path.starts_with("speak.");
