@@ -253,6 +253,40 @@ báo lỗi. Đừng commit file `settings.json` đã điền key — thư mục 
 
 ---
 
+## LiveTranslate bản Rust (đang thử, `rust/`)
+
+Bản viết lại bằng Rust, giao diện là một cửa sổ (iced) thay cho menu khay. Lõi giữ đúng hành vi
+bản C# ở trên; `settings.json` của bản C# dùng lại được nguyên văn. Bản C# vẫn giữ cho tới khi bản
+Rust qua đủ checklist tay.
+
+```bash
+cargo test  --manifest-path rust/Cargo.toml                  # toàn bộ test
+cargo build --manifest-path rust/Cargo.toml --release -p lt-app
+# → rust/target/release/live-translate.exe: MỘT file, không cần cài .NET
+```
+
+Chép `live-translate.exe` và `settings.json` vào cùng một thư mục rồi chạy. Không có `settings.json`
+thì app tự tạo bản mặc định. `--probe [match] [giây]` giữ nguyên như bản C#.
+
+Khác với bản C#:
+
+- **Cửa sổ thay menu khay.** Mỗi chiều một thẻ: nút Bật/Tắt, trạng thái, chọn thiết bị (danh sách
+  đọc lại mỗi lần mở). Transcript gốc/dịch xem ngay trong cửa sổ (mục "▸ Transcript"); file log
+  vẫn ghi đủ. Đóng cửa sổ là thoát; icon khay sẽ làm sau.
+- **Lỗi hiện thành dải đỏ trong thẻ** và cửa sổ tự nổi lên, thay cho hộp thoại.
+- **⚙ Cài đặt** sửa được apiKey, model, ngôn ngữ, cổng im lặng, xoay phiên, phím push-to-talk. Lưu
+  chỉ ghi những ô bạn đã đổi, nạp thử trước khi ghi; comment trong file sẽ mất khi lưu (như bản C#).
+- **Không còn "Tải lại cấu hình":** app đọc lại `settings.json` mỗi lần bấm Bật và mỗi lần mở Cài
+  đặt — sửa tay file rồi bấm Bật là ăn ngay.
+- **Không còn trễ 1 giây của resampler** ở chiều nói: Windows tự đổi định dạng/tần số mẫu.
+- Log có thêm dòng `gửi lên N B/s` mỗi 60 giây để soát băng thông.
+
+Công cụ phát triển (không ship): `cargo run --manifest-path rust/Cargo.toml -p lt-cli -- devices |
+probe | selftest | play | listen | speak`. Kết quả chạy thật ghi ở
+`docs/superpowers/specs/2026-12-15-live-translate-rust-run.txt`.
+
+---
+
 ## Phát triển
 
 ```
@@ -280,3 +314,4 @@ Thiết kế:
 - `docs/superpowers/specs/2026-08-27-mixed-language-tts-design.md` — đọc lẫn Việt/Anh
 - `docs/superpowers/specs/2026-09-11-live-translate-design.md` — LiveTranslate chiều nghe
 - `docs/superpowers/specs/2026-10-12-live-translate-speak-design.md` — LiveTranslate chiều nói
+- `docs/superpowers/specs/2026-12-15-live-translate-rust-design.md` — LiveTranslate bản Rust + iced

@@ -1,0 +1,105 @@
+Kết quả chạy thật — LiveTranslate bản Rust
+==========================================
+
+Máy chạy: Windows 11, thiết bị đang có
+  Phát: Hi-Fi Cable Input (VB-Audio Hi-Fi Cable), Headphones (AB13X USB Audio)
+  Thu : Hi-Fi Cable Output (VB-Audio Hi-Fi Cable), Microphone (AB13X USB Audio),
+        Microphone (Logi C270 HD WebCam), Microphone (Realtek(R) Audio)
+  KHÔNG có VB-CABLE gốc ("CABLE Input (VB-Audio Virtual Cable)") — mặc định chiều nghe không
+  dùng được trên máy này; các bước cần nó ghi CHƯA CHẠY.
+
+Task 7 — vỏ WASAPI (2026-12-15)
+-------------------------------
+1. lt-cli devices: liệt kê đủ 2 thiết bị phát, 4 thiết bị thu như trên. ĐẠT (trừ việc máy không
+   có CABLE Input — không phải lỗi của app).
+2. lt-cli probe "Hi-Fi Cable Input" 1 khi không phát gì: 0 byte, đỉnh 0 — đúng: Hi-Fi Cable,
+   khác VB-CABLE gốc, không bơm im lặng khi rảnh. Định dạng mix: 48000 Hz, 2 kênh, 32 bit float.
+2b. Thay cho bước "nghe tận tai": lt-cli selftest "Hi-Fi Cable Input" — StreamPlayer phát tone
+   440 Hz PCM 24 kHz mono, CaptureSource bắt loopback cùng thiết bị ra 16 kHz mono:
+     bắt được 111938 byte (≈ 32 000 B/s × 3,5 s), đoạn có tiếng 3,00 s, đỉnh 0,250, ~440 Hz → ĐẠT.
+   Chứng minh: autoconvert của WASAPI đổi đúng tần số mẫu cả hai chiều (không lệch cao độ, không
+   co giãn thời lượng). Đỉnh 0,5 → 0,25: mono→stereo rồi stereo→mono của Windows mất 6 dB.
+3. loop "CABLE Input…" Headphones (nghe nhạc): CHƯA CHẠY — máy không có CABLE Input; cần tai người.
+4. loop <mic> Headphones --mic: CHƯA CHẠY — cần người nói và nghe. Dồn sang checklist Task 11.
+5. Rút tai nghe giữa lúc loop: CHƯA CHẠY — cần người rút. Dồn sang checklist Task 11.
+
+Task 8 — phiên Gemini Live, engine, lt-cli listen (2026-12-15)
+-------------------------------------------------------------
+Cấu hình: D:\example\publish\LiveTranslate\settings.json của người dùng (đọc tại chỗ, không chép
+key), model "models/gemini-4-live-translate", bắt "Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)",
+phát "Headphones (AB13X USB Audio)". Nguồn tiếng: lt-cli play meeting-en.wav (giọng System.Speech
+tiếng Anh ~30,8 s, PCM 24 kHz mono) vào Hi-Fi Cable Input.
+
+1. Xoay phiên (thu ngắn bằng --rotate 40, chạy 120 s, phát WAV hai lần, lần hai cắt ngang mốc 40 s):
+   phiên sẵn sàng 0,5 s sau mỗi lần mở; xoay ở 40,5 s và 80,6 s ("xoay sang phiên mới" →
+   "phiên sẵn sàng" sau 0,5 s); không có 1008/1011. Transcript gốc/dịch liền mạch, bản dịch tiếng
+   Việt đúng nghĩa, mỗi mảnh dịch về sau mảnh gốc ~0,2–0,3 s. ĐẠT.
+   Quan sát: "Good morning" ở đầu mỗi lần phát không có trong transcript (lần 1 ngay đầu phiên,
+   lần 2 rơi đúng khoảng hở xoay phiên). Cần so với bản C# ở checklist tay để biết có phải hành
+   vi sẵn có của model khi cổng im lặng vừa mở hay không.
+   Chạy đủ 10 phút với mốc 510 s thật: CHƯA CHẠY — dồn sang checklist Task 11.
+2. Lưu lượng gửi (log mỗi 60 s, chạy 128 s, phát WAV một lần đầu):
+     [60.0s] gửi lên 14847 B/s trung bình 60s qua   (≈ 32 000 × 28 s/60 s — đúng, ≤ 32 000)
+     [120.0s] gửi lên 0 B/s trung bình 60s qua      (im lặng — cổng chặn hết)
+   ĐẠT.
+3. speak, nhả phím trước âm cuối, chốt RESAMPLER_LAG: CHƯA CHẠY — cần người giữ/nhả F8 và nói.
+   RESAMPLER_LAG để 100 ms (ước lượng, comment ponytail trong engine.rs).
+4. Rút tai nghe khi đang listen: CHƯA CHẠY — cần người rút. Dồn sang checklist Task 11.
+5. apiKey sai ("AIzaKHOA-SAI-…" trong file tạm): server đóng 1007 "API key not valid" mỗi lần;
+   thử lại ở 0,2 → 1,5 → 3,7 → 7,9 → 16,1 s (backoff 1-2-4-8), rồi "nối lại thất bại 5 lần liên
+   tiếp, đã dừng." và Event::Ended kèm lý do. Key không xuất hiện trong log (grep: 0). ĐẠT.
+   Đã sửa sau lần chạy này: không gửi frame Close khi server đã tự đóng (trước đó log thừa
+   "Sending after closing is not allowed").
+
+Task 9–10 — giao diện (soát bằng ảnh chụp cửa sổ, 2026-12-15)
+-------------------------------------------------------------
+- Cấu hình mặc định trên máy không có CABLE Input: ô "Bắt từ" báo "(không thấy thiết bị khớp)". ĐẠT.
+- Cấu hình giống máy người dùng (Hi-Fi Cable/Headphones, có speak, apiKey trống): bố cục A đúng
+  mockup, ô chọn đánh dấu đúng thiết bị theo chuỗi con, nút Nói ghi "Bật (giữ F8)". ĐẠT.
+- Bật khi thiếu apiKey: dải đỏ "Chưa có apiKey… rồi điền vào ⚙ Cài đặt", chấm đỏ. Chiều nói thêm
+  câu "bạn đang bị câm". ĐẠT (đã sửa chữ hoa giữa câu).
+- Transcript gập/mở. ĐẠT.
+- Màn ⚙ Cài đặt: 11 ô, model đọc từ file, apiKey che + nút Hiện, echo là checkbox. ĐẠT.
+- Lỗi đã tìm và sửa: liệt kê thiết bị trên thread UI làm winit panic RPC_E_CHANGED_MODE khi mở
+  cửa sổ (exit 101) → chuyển sang thread tạm.
+
+Task 11 — tự động (2026-12-15)
+------------------------------
+1. cargo test: lt-core 141, lt-app 13 — toàn bộ PASS.
+2. cargo build --release -p lt-app: live-translate.exe 12 MB, một file, không cần .NET.
+3. Trong thư mục "…\Công cụ thử\Live Translate\" (dấu cách + chữ có dấu):
+   live-translate.exe --probe "Hi-Fi Cable Input" 2 → probe-result.txt (UTF-8 BOM), 4 dòng, exit 0,
+   không mở cửa sổ, không tạo settings.json. ĐẠT.
+   --probe "Khong co thiet bi nay" 1 → "Không tìm thấy… Đang có:" + danh sách. ĐẠT.
+4. settings.json đang dùng với bản C# (D:\example\publish\LiveTranslate\settings.json) nạp được
+   bằng loader Rust không cần sửa (Task 8 chạy thật bằng chính file này). ĐẠT.
+
+Task 11 — CHỜ NGƯỜI DÙNG (cần tai, tay, hoặc VB-CABLE gốc)
+----------------------------------------------------------
+Chạy rust/target/release/live-translate.exe cạnh settings.json thật, rồi:
+ a. Mở bằng double-click: cửa sổ hiện bình thường (không thu nhỏ). [Start-Process từ tiến trình
+    nền cho ra cửa sổ thu nhỏ — chưa rõ có xảy ra khi mở tay không.]
+ b. Chọn thiết bị trong ô "Phát ra"/"Mic" → settings.json đổi đúng một khoá, khoá lạ còn nguyên.
+    Chọn "Phát ra" trùng "Bắt từ" → dải đỏ "Không đổi được thiết bị…", file không đổi.
+ c. ⚙ Cài đặt: đổi apiKey → Lưu → file chỉ đổi khoá đó. Nhập "Xoay phiên sau" = 600 → Lưu → lỗi có
+    "540", file không đổi.
+ d. Chiều nghe 10 phút qua mốc xoay 510 s thật trong một cuộc họp thử: transcript liền mạch,
+    không 1008/1011; log có "gửi lên … B/s" ≤ 32 000.
+ e. So "Good morning" đầu câu: phát meeting-en.wav (lt-cli play) vào cable khi chạy bản C# và bản
+    Rust — xem cả hai có cùng mất từ đầu tiên khi cổng im lặng vừa mở không.
+ f. Chiều nói (spec chiều nói §7, bước 1–6): giữ F8 nói tiếng Việt → tiếng Nhật ra cable; nhả phím
+    giữa câu → câu cuối vẫn ra (nếu mất chữ cuối: tăng RESAMPLER_LAG trong engine.rs); không giữ
+    phím → không có dòng GỐC; giữ phím qua mốc 510 s → không mất đoạn.
+ g. Rút tai nghe khi đang dịch → dải đỏ "thiết bị âm thanh đã ngắt…" + cửa sổ nổi lên; chiều kia
+    chạy tiếp. Rút mic khi đang nói → kèm câu "bạn đang bị câm".
+ h. Kiểm tra thiết bị (khi chiều nghe tắt): cửa sổ không đơ 8 giây, kết quả hiện bên dưới.
+
+Sau review toàn branch (2026-12-15)
+-----------------------------------
+- Mất 6 dB (I3) truy ra là lỗi thật: WaveFormat 1 kênh của crate wasapi mang mask FRONT_LEFT, nên
+  bản dịch CHỈ phát ra kênh trái (probe đọc max-kênh 0,5; trung bình hai kênh 0,25). Đã sửa: phát
+  đủ kênh của mix (nhân bản mono), bắt đủ kênh rồi lấy trung bình. selftest: đỉnh 0,500, ~440 Hz,
+  3,00 s → ĐẠT (nay đòi đỉnh 0,45–0,55). → Lần chạy listen ở Task 8 phát bản dịch một tai; checklist
+  tay mục d nên nghe lại cả hai tai.
+- Gửi audio theo chunk 3200 byte (I2). Tắt thoát ngay không chờ mạng (I1): --seconds 5 → "Đã tắt"
+  ở 5,0 s. Lỗi tự dừng hiện cả khi đang ở ⚙ Cài đặt (I4, soát bằng ảnh).

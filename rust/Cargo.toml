@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["lt-core", "lt-cli", "lt-app"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+
+[workspace.dependencies]
+lt-core = { path = "lt-core" }
+iced = { version = "0.14", features = ["tokio"] }
+wasapi = "0.28"
+tokio = { version = "1.54", features = ["rt", "time", "macros", "sync", "net"] }
+tokio-util = "0.7"
+tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
+futures-util = "0.3"
+serde_json = { version = "1.0", features = ["preserve_order"] }
+jsonc-parser = { version = "0.34", features = ["serde"] }
+base64 = "0.23"
+chrono = "0.4"
